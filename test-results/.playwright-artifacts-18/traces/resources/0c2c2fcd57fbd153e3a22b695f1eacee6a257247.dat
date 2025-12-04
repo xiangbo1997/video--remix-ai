@@ -1,0 +1,1056 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/pages/AIModels.tsx");import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+
+let prevRefreshReg;
+let prevRefreshSig;
+
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react-swc can't detect preamble. Something is wrong."
+    );
+  }
+
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+
+import __vite__cjsImport2_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=0295af6b"; const _jsxDEV = __vite__cjsImport2_react_jsxDevRuntime["jsxDEV"];
+var _s = $RefreshSig$();
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=0295af6b"; const useState = __vite__cjsImport3_react["useState"]; const useEffect = __vite__cjsImport3_react["useEffect"];
+import { Plus, Edit2, Trash2, TestTube, Check, X, AlertCircle } from "/node_modules/.vite/deps/lucide-react.js?v=0295af6b";
+import api from "/src/services/api.ts";
+export default function AIModels() {
+    _s();
+    const [models, setModels] = useState([]);
+    const [providers, setProviders] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [showModal, setShowModal] = useState(false);
+    const [editingModel, setEditingModel] = useState(null);
+    const [testing, setTesting] = useState(null);
+    const [testingConnection, setTestingConnection] = useState(false);
+    const [testResult, setTestResult] = useState(null);
+    const [formData, setFormData] = useState({
+        name: '',
+        provider: '',
+        modelId: '',
+        apiKey: '',
+        baseUrl: '',
+        description: '',
+        isDefault: false
+    });
+    useEffect(()=>{
+        fetchModels();
+        fetchProviders();
+    }, []);
+    const fetchModels = async ()=>{
+        try {
+            const response = await api.get('/ai-models');
+            setModels(response.data);
+        } catch (error) {
+            console.error('Failed to fetch models:', error);
+            // 如果是401未授权，提示用户登录
+            if (error.response?.status === 401) {
+                alert('请先登录后再访问AI模型管理');
+                window.location.href = '/login';
+            }
+        } finally{
+            setLoading(false);
+        }
+    };
+    const fetchProviders = async ()=>{
+        try {
+            const response = await api.get('/ai-models/providers');
+            if (response.success && Array.isArray(response.data)) {
+                setProviders(response.data);
+            } else {
+                console.error('Invalid providers data:', response.data);
+                // 设置默认提供商列表
+                setDefaultProviders();
+            }
+        } catch (error) {
+            console.error('Failed to fetch providers:', error);
+            // 设置默认提供商列表
+            setDefaultProviders();
+        }
+    };
+    const setDefaultProviders = ()=>{
+        setProviders([
+            {
+                id: 'openai',
+                name: 'OpenAI',
+                models: [
+                    'gpt-4o',
+                    'gpt-4-turbo',
+                    'gpt-4',
+                    'gpt-3.5-turbo'
+                ],
+                capabilities: {
+                    textGeneration: true,
+                    imageGeneration: true,
+                    videoAnalysis: true,
+                    tts: true
+                },
+                pricing: '付费',
+                website: 'https://openai.com'
+            },
+            {
+                id: 'claude',
+                name: 'Claude (Anthropic)',
+                models: [
+                    'claude-3-5-sonnet-20241022',
+                    'claude-3-opus',
+                    'claude-3-sonnet'
+                ],
+                capabilities: {
+                    textGeneration: true,
+                    imageGeneration: false,
+                    videoAnalysis: true,
+                    tts: false
+                },
+                pricing: '付费',
+                website: 'https://anthropic.com'
+            },
+            {
+                id: 'deepseek',
+                name: 'DeepSeek',
+                models: [
+                    'deepseek-chat',
+                    'deepseek-coder'
+                ],
+                capabilities: {
+                    textGeneration: true,
+                    imageGeneration: false,
+                    videoAnalysis: false,
+                    tts: false
+                },
+                pricing: '超低价',
+                website: 'https://deepseek.com'
+            },
+            {
+                id: 'ollama',
+                name: 'Ollama (本地)',
+                models: [
+                    'llama3',
+                    'qwen',
+                    'mistral'
+                ],
+                capabilities: {
+                    textGeneration: true,
+                    imageGeneration: false,
+                    videoAnalysis: false,
+                    tts: false
+                },
+                pricing: '免费',
+                website: 'https://ollama.ai'
+            }
+        ]);
+    };
+    const handleSubmit = async (e)=>{
+        e.preventDefault();
+        try {
+            if (editingModel) {
+                await api.put(`/ai-models/${editingModel._id}`, formData);
+            } else {
+                await api.post('/ai-models', formData);
+            }
+            fetchModels();
+            handleCloseModal();
+        } catch (error) {
+            alert(error.response?.data?.error?.message || '操作失败');
+        }
+    };
+    const handleDelete = async (id)=>{
+        if (!confirm('确定要删除这个AI模型吗？')) return;
+        try {
+            await api.delete(`/ai-models/${id}`);
+            fetchModels();
+        } catch (error) {
+            alert(error.response?.data?.error?.message || '删除失败');
+        }
+    };
+    const handleTest = async (id)=>{
+        setTesting(id);
+        try {
+            const response = await api.post(`/ai-models/${id}/test`);
+            if (response.success) {
+                alert('连接测试成功！');
+                fetchModels();
+            } else {
+                alert('连接测试失败：' + response.data.data.message);
+            }
+        } catch (error) {
+            alert(error.response?.data?.error?.message || '测试失败');
+        } finally{
+            setTesting(null);
+        }
+    };
+    const handleEdit = (model)=>{
+        setEditingModel(model);
+        setFormData({
+            name: model.name,
+            provider: model.provider,
+            modelId: model.modelId,
+            apiKey: model.apiKey || '',
+            baseUrl: model.baseUrl || '',
+            description: model.description || '',
+            isDefault: model.isDefault
+        });
+        setShowModal(true);
+    };
+    const handleCloseModal = ()=>{
+        setShowModal(false);
+        setEditingModel(null);
+        setTestResult(null);
+        setFormData({
+            name: '',
+            provider: '',
+            modelId: '',
+            apiKey: '',
+            baseUrl: '',
+            description: '',
+            isDefault: false
+        });
+    };
+    const handleTestConnection = async ()=>{
+        // 验证必填字段
+        if (!formData.provider || !formData.modelId) {
+            setTestResult({
+                success: false,
+                message: '请先填写提供商和模型ID'
+            });
+            return;
+        }
+        setTestingConnection(true);
+        setTestResult(null);
+        try {
+            // 创建临时模型配置进行测试
+            const testConfig = {
+                provider: formData.provider,
+                modelId: formData.modelId,
+                apiKey: formData.apiKey,
+                baseUrl: formData.baseUrl
+            };
+            const response = await api.post('/ai-models/test-connection', testConfig);
+            if (response.success) {
+                setTestResult({
+                    success: true,
+                    message: '连接测试成功！模型可以正常使用'
+                });
+            } else {
+                setTestResult({
+                    success: false,
+                    message: response.message || '连接测试失败'
+                });
+            }
+        } catch (error) {
+            setTestResult({
+                success: false,
+                message: error.message || '连接测试失败，请检查配置是否正确'
+            });
+        } finally{
+            setTestingConnection(false);
+        }
+    };
+    const getProviderInfo = (providerId)=>{
+        return providers.find((p)=>p.id === providerId);
+    };
+    const getStatusBadge = (status)=>{
+        const styles = {
+            active: 'bg-green-500/20 text-green-400 border-green-500/30',
+            inactive: 'bg-gray-500/20 text-gray-400 border-gray-500/30',
+            error: 'bg-red-500/20 text-red-400 border-red-500/30'
+        };
+        const icons = {
+            active: /*#__PURE__*/ _jsxDEV(Check, {
+                className: "w-3 h-3"
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 275,
+                columnNumber: 15
+            }, this),
+            inactive: /*#__PURE__*/ _jsxDEV(AlertCircle, {
+                className: "w-3 h-3"
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 276,
+                columnNumber: 17
+            }, this),
+            error: /*#__PURE__*/ _jsxDEV(X, {
+                className: "w-3 h-3"
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 277,
+                columnNumber: 14
+            }, this)
+        };
+        const labels = {
+            active: '已激活',
+            inactive: '未激活',
+            error: '错误'
+        };
+        return /*#__PURE__*/ _jsxDEV("span", {
+            className: `inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs border ${styles[status]}`,
+            children: [
+                icons[status],
+                labels[status]
+            ]
+        }, void 0, true, {
+            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+            lineNumber: 287,
+            columnNumber: 7
+        }, this);
+    };
+    if (loading) {
+        return /*#__PURE__*/ _jsxDEV("div", {
+            className: "flex items-center justify-center h-screen",
+            children: /*#__PURE__*/ _jsxDEV("div", {
+                className: "text-gray-400",
+                children: "加载中..."
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 297,
+                columnNumber: 9
+            }, this)
+        }, void 0, false, {
+            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+            lineNumber: 296,
+            columnNumber: 7
+        }, this);
+    }
+    return /*#__PURE__*/ _jsxDEV("div", {
+        className: "p-6",
+        children: [
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "flex items-center justify-between mb-6",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("h1", {
+                                className: "text-2xl font-bold text-white mb-2",
+                                children: "AI模型管理"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 307,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ _jsxDEV("p", {
+                                className: "text-gray-400",
+                                children: "配置和管理您的AI服务"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 308,
+                                columnNumber: 11
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                        lineNumber: 306,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("button", {
+                        onClick: ()=>setShowModal(true),
+                        className: "flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all",
+                        children: [
+                            /*#__PURE__*/ _jsxDEV(Plus, {
+                                className: "w-5 h-5"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 314,
+                                columnNumber: 11
+                            }, this),
+                            "添加模型"
+                        ]
+                    }, void 0, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                        lineNumber: 310,
+                        columnNumber: 9
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 305,
+                columnNumber: 7
+            }, this),
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4",
+                children: [
+                    models.map((model)=>{
+                        const providerInfo = getProviderInfo(model.provider);
+                        return /*#__PURE__*/ _jsxDEV("div", {
+                            className: "bg-gray-800/50 backdrop-blur-sm border border-gray-700 rounded-lg p-4 hover:border-purple-500/50 transition-all",
+                            children: [
+                                /*#__PURE__*/ _jsxDEV("div", {
+                                    className: "flex items-start justify-between mb-3",
+                                    children: [
+                                        /*#__PURE__*/ _jsxDEV("div", {
+                                            className: "flex-1",
+                                            children: [
+                                                /*#__PURE__*/ _jsxDEV("div", {
+                                                    className: "flex items-center gap-2 mb-1",
+                                                    children: [
+                                                        /*#__PURE__*/ _jsxDEV("h3", {
+                                                            className: "text-lg font-semibold text-white",
+                                                            children: model.name
+                                                        }, void 0, false, {
+                                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                            lineNumber: 333,
+                                                            columnNumber: 21
+                                                        }, this),
+                                                        model.isDefault && /*#__PURE__*/ _jsxDEV("span", {
+                                                            className: "px-2 py-0.5 bg-purple-500/20 text-purple-400 text-xs rounded-full border border-purple-500/30",
+                                                            children: "默认"
+                                                        }, void 0, false, {
+                                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                            lineNumber: 335,
+                                                            columnNumber: 23
+                                                        }, this)
+                                                    ]
+                                                }, void 0, true, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 332,
+                                                    columnNumber: 19
+                                                }, this),
+                                                /*#__PURE__*/ _jsxDEV("p", {
+                                                    className: "text-sm text-gray-400",
+                                                    children: providerInfo?.name || model.provider
+                                                }, void 0, false, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 340,
+                                                    columnNumber: 19
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 331,
+                                            columnNumber: 17
+                                        }, this),
+                                        getStatusBadge(model.status)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                    lineNumber: 330,
+                                    columnNumber: 15
+                                }, this),
+                                /*#__PURE__*/ _jsxDEV("div", {
+                                    className: "space-y-2 mb-4",
+                                    children: [
+                                        /*#__PURE__*/ _jsxDEV("div", {
+                                            className: "flex items-center justify-between text-sm",
+                                            children: [
+                                                /*#__PURE__*/ _jsxDEV("span", {
+                                                    className: "text-gray-400",
+                                                    children: "模型ID:"
+                                                }, void 0, false, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 348,
+                                                    columnNumber: 19
+                                                }, this),
+                                                /*#__PURE__*/ _jsxDEV("span", {
+                                                    className: "text-white font-mono text-xs",
+                                                    children: model.modelId
+                                                }, void 0, false, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 349,
+                                                    columnNumber: 19
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 347,
+                                            columnNumber: 17
+                                        }, this),
+                                        model.baseUrl && /*#__PURE__*/ _jsxDEV("div", {
+                                            className: "flex items-center justify-between text-sm",
+                                            children: [
+                                                /*#__PURE__*/ _jsxDEV("span", {
+                                                    className: "text-gray-400",
+                                                    children: "Base URL:"
+                                                }, void 0, false, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 353,
+                                                    columnNumber: 21
+                                                }, this),
+                                                /*#__PURE__*/ _jsxDEV("span", {
+                                                    className: "text-white font-mono text-xs truncate max-w-[150px]",
+                                                    children: model.baseUrl
+                                                }, void 0, false, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 354,
+                                                    columnNumber: 21
+                                                }, this)
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 352,
+                                            columnNumber: 19
+                                        }, this)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                    lineNumber: 346,
+                                    columnNumber: 15
+                                }, this),
+                                /*#__PURE__*/ _jsxDEV("div", {
+                                    className: "flex flex-wrap gap-1 mb-4",
+                                    children: [
+                                        model.capabilities.textGeneration && /*#__PURE__*/ _jsxDEV("span", {
+                                            className: "px-2 py-1 bg-blue-500/20 text-blue-400 text-xs rounded border border-blue-500/30",
+                                            children: "文本生成"
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 364,
+                                            columnNumber: 19
+                                        }, this),
+                                        model.capabilities.videoAnalysis && /*#__PURE__*/ _jsxDEV("span", {
+                                            className: "px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded border border-green-500/30",
+                                            children: "视频分析"
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 369,
+                                            columnNumber: 19
+                                        }, this),
+                                        model.capabilities.tts && /*#__PURE__*/ _jsxDEV("span", {
+                                            className: "px-2 py-1 bg-yellow-500/20 text-yellow-400 text-xs rounded border border-yellow-500/30",
+                                            children: "语音合成"
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 374,
+                                            columnNumber: 19
+                                        }, this)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                    lineNumber: 362,
+                                    columnNumber: 15
+                                }, this),
+                                model.description && /*#__PURE__*/ _jsxDEV("p", {
+                                    className: "text-sm text-gray-400 mb-4 line-clamp-2",
+                                    children: model.description
+                                }, void 0, false, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                    lineNumber: 382,
+                                    columnNumber: 17
+                                }, this),
+                                /*#__PURE__*/ _jsxDEV("div", {
+                                    className: "flex items-center gap-2",
+                                    children: [
+                                        /*#__PURE__*/ _jsxDEV("button", {
+                                            onClick: ()=>handleTest(model._id),
+                                            disabled: testing === model._id,
+                                            className: "flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors disabled:opacity-50",
+                                            children: [
+                                                /*#__PURE__*/ _jsxDEV(TestTube, {
+                                                    className: "w-4 h-4"
+                                                }, void 0, false, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                    lineNumber: 392,
+                                                    columnNumber: 19
+                                                }, this),
+                                                testing === model._id ? '测试中...' : '测试连接'
+                                            ]
+                                        }, void 0, true, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 387,
+                                            columnNumber: 17
+                                        }, this),
+                                        /*#__PURE__*/ _jsxDEV("button", {
+                                            onClick: ()=>handleEdit(model),
+                                            className: "p-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors",
+                                            children: /*#__PURE__*/ _jsxDEV(Edit2, {
+                                                className: "w-4 h-4"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 399,
+                                                columnNumber: 19
+                                            }, this)
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 395,
+                                            columnNumber: 17
+                                        }, this),
+                                        /*#__PURE__*/ _jsxDEV("button", {
+                                            onClick: ()=>handleDelete(model._id),
+                                            className: "p-2 bg-red-500/20 text-red-400 rounded-lg hover:bg-red-500/30 transition-colors",
+                                            children: /*#__PURE__*/ _jsxDEV(Trash2, {
+                                                className: "w-4 h-4"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 405,
+                                                columnNumber: 19
+                                            }, this)
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                            lineNumber: 401,
+                                            columnNumber: 17
+                                        }, this)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                    lineNumber: 386,
+                                    columnNumber: 15
+                                }, this)
+                            ]
+                        }, model._id, true, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                            lineNumber: 325,
+                            columnNumber: 13
+                        }, this);
+                    }),
+                    models.length === 0 && /*#__PURE__*/ _jsxDEV("div", {
+                        className: "col-span-full text-center py-12",
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("p", {
+                                className: "text-gray-400 mb-4",
+                                children: "还没有配置AI模型"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 414,
+                                columnNumber: 13
+                            }, this),
+                            /*#__PURE__*/ _jsxDEV("button", {
+                                onClick: ()=>setShowModal(true),
+                                className: "text-purple-400 hover:text-purple-300 transition-colors",
+                                children: "点击添加第一个模型"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 415,
+                                columnNumber: 13
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                        lineNumber: 413,
+                        columnNumber: 11
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 320,
+                columnNumber: 7
+            }, this),
+            showModal && /*#__PURE__*/ _jsxDEV("div", {
+                className: "fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4",
+                children: /*#__PURE__*/ _jsxDEV("div", {
+                    className: "bg-gray-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto",
+                    children: /*#__PURE__*/ _jsxDEV("div", {
+                        className: "p-6",
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("h2", {
+                                className: "text-2xl font-bold text-white mb-6",
+                                children: editingModel ? '编辑模型' : '添加模型'
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 430,
+                                columnNumber: 15
+                            }, this),
+                            /*#__PURE__*/ _jsxDEV("form", {
+                                onSubmit: handleSubmit,
+                                className: "space-y-4",
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                className: "block text-sm font-medium text-gray-300 mb-2",
+                                                children: "模型名称 *"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 437,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("input", {
+                                                type: "text",
+                                                required: true,
+                                                value: formData.name,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        name: e.target.value
+                                                    }),
+                                                className: "w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500",
+                                                placeholder: "例如: GPT-4 Turbo"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 440,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 436,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                className: "block text-sm font-medium text-gray-300 mb-2",
+                                                children: "提供商 *"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 452,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("select", {
+                                                required: true,
+                                                value: formData.provider,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        provider: e.target.value
+                                                    }),
+                                                className: "w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500",
+                                                children: [
+                                                    /*#__PURE__*/ _jsxDEV("option", {
+                                                        value: "",
+                                                        children: "选择提供商"
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                        lineNumber: 461,
+                                                        columnNumber: 21
+                                                    }, this),
+                                                    providers.length === 0 && /*#__PURE__*/ _jsxDEV("option", {
+                                                        value: "",
+                                                        disabled: true,
+                                                        children: "加载中..."
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                        lineNumber: 463,
+                                                        columnNumber: 23
+                                                    }, this),
+                                                    providers.map((provider)=>/*#__PURE__*/ _jsxDEV("option", {
+                                                            value: provider.id,
+                                                            children: [
+                                                                provider.name,
+                                                                " (",
+                                                                provider.pricing,
+                                                                ")"
+                                                            ]
+                                                        }, provider.id, true, {
+                                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                            lineNumber: 468,
+                                                            columnNumber: 23
+                                                        }, this))
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 455,
+                                                columnNumber: 19
+                                            }, this),
+                                            providers.length === 0 && /*#__PURE__*/ _jsxDEV("p", {
+                                                className: "mt-1 text-xs text-yellow-400",
+                                                children: "⚠️ 提供商列表加载失败，请刷新页面重试"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 474,
+                                                columnNumber: 21
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 451,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                className: "block text-sm font-medium text-gray-300 mb-2",
+                                                children: "模型ID *"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 482,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("input", {
+                                                type: "text",
+                                                required: true,
+                                                value: formData.modelId,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        modelId: e.target.value
+                                                    }),
+                                                className: "w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500",
+                                                placeholder: "例如: gpt-4-turbo"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 485,
+                                                columnNumber: 19
+                                            }, this),
+                                            formData.provider && getProviderInfo(formData.provider) && /*#__PURE__*/ _jsxDEV("p", {
+                                                className: "mt-1 text-xs text-gray-400",
+                                                children: [
+                                                    "可用模型: ",
+                                                    getProviderInfo(formData.provider).models.join(', ')
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 494,
+                                                columnNumber: 21
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 481,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                className: "block text-sm font-medium text-gray-300 mb-2",
+                                                children: "API Key"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 502,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("input", {
+                                                type: "password",
+                                                value: formData.apiKey,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        apiKey: e.target.value
+                                                    }),
+                                                className: "w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500",
+                                                placeholder: "sk-..."
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 505,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 501,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                className: "block text-sm font-medium text-gray-300 mb-2",
+                                                children: "Base URL (可选)"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 516,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("input", {
+                                                type: "text",
+                                                value: formData.baseUrl,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        baseUrl: e.target.value
+                                                    }),
+                                                className: "w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500",
+                                                placeholder: "https://api.openai.com/v1"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 519,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 515,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                className: "block text-sm font-medium text-gray-300 mb-2",
+                                                children: "描述 (可选)"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 530,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("textarea", {
+                                                value: formData.description,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        description: e.target.value
+                                                    }),
+                                                className: "w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500",
+                                                rows: 3,
+                                                placeholder: "模型的用途和特点..."
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 533,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 529,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-center gap-2",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("input", {
+                                                type: "checkbox",
+                                                id: "isDefault",
+                                                checked: formData.isDefault,
+                                                onChange: (e)=>setFormData({
+                                                        ...formData,
+                                                        isDefault: e.target.checked
+                                                    }),
+                                                className: "w-4 h-4 rounded border-gray-600 bg-gray-700 text-purple-500 focus:ring-purple-500"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 544,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("label", {
+                                                htmlFor: "isDefault",
+                                                className: "text-sm text-gray-300",
+                                                children: "设为该提供商的默认模型"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 551,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 543,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "pt-2",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("button", {
+                                                type: "button",
+                                                onClick: handleTestConnection,
+                                                disabled: testingConnection || !formData.provider || !formData.modelId,
+                                                className: "w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-lg hover:bg-blue-500/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+                                                children: [
+                                                    /*#__PURE__*/ _jsxDEV(TestTube, {
+                                                        className: "w-4 h-4"
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                        lineNumber: 564,
+                                                        columnNumber: 21
+                                                    }, this),
+                                                    testingConnection ? '测试中...' : '测试连接'
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 558,
+                                                columnNumber: 19
+                                            }, this),
+                                            testResult && /*#__PURE__*/ _jsxDEV("div", {
+                                                className: `mt-3 p-3 rounded-lg border flex items-start gap-2 ${testResult.success ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-red-500/10 border-red-500/30 text-red-400'}`,
+                                                children: [
+                                                    testResult.success ? /*#__PURE__*/ _jsxDEV(Check, {
+                                                        className: "w-5 h-5 flex-shrink-0 mt-0.5"
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                        lineNumber: 578,
+                                                        columnNumber: 25
+                                                    }, this) : /*#__PURE__*/ _jsxDEV(AlertCircle, {
+                                                        className: "w-5 h-5 flex-shrink-0 mt-0.5"
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                        lineNumber: 580,
+                                                        columnNumber: 25
+                                                    }, this),
+                                                    /*#__PURE__*/ _jsxDEV("span", {
+                                                        className: "text-sm",
+                                                        children: testResult.message
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                        lineNumber: 582,
+                                                        columnNumber: 23
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 570,
+                                                columnNumber: 21
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 557,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-center gap-3 pt-4",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("button", {
+                                                type: "submit",
+                                                className: "flex-1 px-4 py-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-lg hover:shadow-lg hover:shadow-purple-500/50 transition-all",
+                                                children: editingModel ? '保存' : '添加'
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 589,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("button", {
+                                                type: "button",
+                                                onClick: handleCloseModal,
+                                                className: "flex-1 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors",
+                                                children: "取消"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                                lineNumber: 595,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                        lineNumber: 588,
+                                        columnNumber: 17
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                                lineNumber: 434,
+                                columnNumber: 15
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                        lineNumber: 429,
+                        columnNumber: 13
+                    }, this)
+                }, void 0, false, {
+                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                    lineNumber: 428,
+                    columnNumber: 11
+                }, this)
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+                lineNumber: 427,
+                columnNumber: 9
+            }, this)
+        ]
+    }, void 0, true, {
+        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx",
+        lineNumber: 303,
+        columnNumber: 5
+    }, this);
+}
+_s(AIModels, "cymR4dS8+pwHkHLMw5JJx/p6KEM=");
+_c = AIModels;
+var _c;
+$RefreshReg$(_c, "AIModels");
+
+
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+
+
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("/Users/shamoyulvren/Documents/win/frontend/src/pages/AIModels.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIkFJTW9kZWxzLnRzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyB1c2VTdGF0ZSwgdXNlRWZmZWN0IH0gZnJvbSAncmVhY3QnXG5pbXBvcnQgeyBQbHVzLCBFZGl0MiwgVHJhc2gyLCBUZXN0VHViZSwgQ2hlY2ssIFgsIEFsZXJ0Q2lyY2xlIH0gZnJvbSAnbHVjaWRlLXJlYWN0J1xuaW1wb3J0IGFwaSBmcm9tICdAL3NlcnZpY2VzL2FwaSdcblxuaW50ZXJmYWNlIEFJTW9kZWwge1xuICBfaWQ6IHN0cmluZ1xuICBuYW1lOiBzdHJpbmdcbiAgcHJvdmlkZXI6IHN0cmluZ1xuICBtb2RlbElkOiBzdHJpbmdcbiAgYXBpS2V5Pzogc3RyaW5nXG4gIGJhc2VVcmw/OiBzdHJpbmdcbiAgZGVzY3JpcHRpb24/OiBzdHJpbmdcbiAgY2FwYWJpbGl0aWVzOiB7XG4gICAgdGV4dEdlbmVyYXRpb246IGJvb2xlYW5cbiAgICBpbWFnZUdlbmVyYXRpb246IGJvb2xlYW5cbiAgICB2aWRlb0FuYWx5c2lzOiBib29sZWFuXG4gICAgdHRzOiBib29sZWFuXG4gIH1cbiAgc3RhdHVzOiAnYWN0aXZlJyB8ICdpbmFjdGl2ZScgfCAnZXJyb3InXG4gIGlzRGVmYXVsdDogYm9vbGVhblxuICBjcmVhdGVkQXQ6IHN0cmluZ1xufVxuXG5pbnRlcmZhY2UgUHJvdmlkZXIge1xuICBpZDogc3RyaW5nXG4gIG5hbWU6IHN0cmluZ1xuICBtb2RlbHM6IHN0cmluZ1tdXG4gIGNhcGFiaWxpdGllczoge1xuICAgIHRleHRHZW5lcmF0aW9uOiBib29sZWFuXG4gICAgaW1hZ2VHZW5lcmF0aW9uOiBib29sZWFuXG4gICAgdmlkZW9BbmFseXNpczogYm9vbGVhblxuICAgIHR0czogYm9vbGVhblxuICB9XG4gIHByaWNpbmc6IHN0cmluZ1xuICB3ZWJzaXRlOiBzdHJpbmdcbn1cblxuZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gQUlNb2RlbHMoKSB7XG4gIGNvbnN0IFttb2RlbHMsIHNldE1vZGVsc10gPSB1c2VTdGF0ZTxBSU1vZGVsW10+KFtdKVxuICBjb25zdCBbcHJvdmlkZXJzLCBzZXRQcm92aWRlcnNdID0gdXNlU3RhdGU8UHJvdmlkZXJbXT4oW10pXG4gIGNvbnN0IFtsb2FkaW5nLCBzZXRMb2FkaW5nXSA9IHVzZVN0YXRlKHRydWUpXG4gIGNvbnN0IFtzaG93TW9kYWwsIHNldFNob3dNb2RhbF0gPSB1c2VTdGF0ZShmYWxzZSlcbiAgY29uc3QgW2VkaXRpbmdNb2RlbCwgc2V0RWRpdGluZ01vZGVsXSA9IHVzZVN0YXRlPEFJTW9kZWwgfCBudWxsPihudWxsKVxuICBjb25zdCBbdGVzdGluZywgc2V0VGVzdGluZ10gPSB1c2VTdGF0ZTxzdHJpbmcgfCBudWxsPihudWxsKVxuICBjb25zdCBbdGVzdGluZ0Nvbm5lY3Rpb24sIHNldFRlc3RpbmdDb25uZWN0aW9uXSA9IHVzZVN0YXRlKGZhbHNlKVxuICBjb25zdCBbdGVzdFJlc3VsdCwgc2V0VGVzdFJlc3VsdF0gPSB1c2VTdGF0ZTx7IHN1Y2Nlc3M6IGJvb2xlYW47IG1lc3NhZ2U6IHN0cmluZyB9IHwgbnVsbD4obnVsbClcblxuICBjb25zdCBbZm9ybURhdGEsIHNldEZvcm1EYXRhXSA9IHVzZVN0YXRlKHtcbiAgICBuYW1lOiAnJyxcbiAgICBwcm92aWRlcjogJycsXG4gICAgbW9kZWxJZDogJycsXG4gICAgYXBpS2V5OiAnJyxcbiAgICBiYXNlVXJsOiAnJyxcbiAgICBkZXNjcmlwdGlvbjogJycsXG4gICAgaXNEZWZhdWx0OiBmYWxzZSxcbiAgfSlcblxuICB1c2VFZmZlY3QoKCkgPT4ge1xuICAgIGZldGNoTW9kZWxzKClcbiAgICBmZXRjaFByb3ZpZGVycygpXG4gIH0sIFtdKVxuXG4gIGNvbnN0IGZldGNoTW9kZWxzID0gYXN5bmMgKCkgPT4ge1xuICAgIHRyeSB7XG4gICAgICBjb25zdCByZXNwb25zZSA9IGF3YWl0IGFwaS5nZXQoJy9haS1tb2RlbHMnKVxuICAgICAgc2V0TW9kZWxzKHJlc3BvbnNlLmRhdGEpXG4gICAgfSBjYXRjaCAoZXJyb3I6IGFueSkge1xuICAgICAgY29uc29sZS5lcnJvcignRmFpbGVkIHRvIGZldGNoIG1vZGVsczonLCBlcnJvcilcbiAgICAgIC8vIOWmguaenOaYrzQwMeacquaOiOadg++8jOaPkOekuueUqOaIt+eZu+W9lVxuICAgICAgaWYgKGVycm9yLnJlc3BvbnNlPy5zdGF0dXMgPT09IDQwMSkge1xuICAgICAgICBhbGVydCgn6K+35YWI55m75b2V5ZCO5YaN6K6/6ZeuQUnmqKHlnovnrqHnkIYnKVxuICAgICAgICB3aW5kb3cubG9jYXRpb24uaHJlZiA9ICcvbG9naW4nXG4gICAgICB9XG4gICAgfSBmaW5hbGx5IHtcbiAgICAgIHNldExvYWRpbmcoZmFsc2UpXG4gICAgfVxuICB9XG5cbiAgY29uc3QgZmV0Y2hQcm92aWRlcnMgPSBhc3luYyAoKSA9PiB7XG4gICAgdHJ5IHtcbiAgICAgIGNvbnN0IHJlc3BvbnNlID0gYXdhaXQgYXBpLmdldCgnL2FpLW1vZGVscy9wcm92aWRlcnMnKVxuICAgICAgaWYgKHJlc3BvbnNlLnN1Y2Nlc3MgJiYgQXJyYXkuaXNBcnJheShyZXNwb25zZS5kYXRhKSkge1xuICAgICAgICBzZXRQcm92aWRlcnMocmVzcG9uc2UuZGF0YSlcbiAgICAgIH0gZWxzZSB7XG4gICAgICAgIGNvbnNvbGUuZXJyb3IoJ0ludmFsaWQgcHJvdmlkZXJzIGRhdGE6JywgcmVzcG9uc2UuZGF0YSlcbiAgICAgICAgLy8g6K6+572u6buY6K6k5o+Q5L6b5ZWG5YiX6KGoXG4gICAgICAgIHNldERlZmF1bHRQcm92aWRlcnMoKVxuICAgICAgfVxuICAgIH0gY2F0Y2ggKGVycm9yKSB7XG4gICAgICBjb25zb2xlLmVycm9yKCdGYWlsZWQgdG8gZmV0Y2ggcHJvdmlkZXJzOicsIGVycm9yKVxuICAgICAgLy8g6K6+572u6buY6K6k5o+Q5L6b5ZWG5YiX6KGoXG4gICAgICBzZXREZWZhdWx0UHJvdmlkZXJzKClcbiAgICB9XG4gIH1cblxuICBjb25zdCBzZXREZWZhdWx0UHJvdmlkZXJzID0gKCkgPT4ge1xuICAgIHNldFByb3ZpZGVycyhbXG4gICAgICB7XG4gICAgICAgIGlkOiAnb3BlbmFpJyxcbiAgICAgICAgbmFtZTogJ09wZW5BSScsXG4gICAgICAgIG1vZGVsczogWydncHQtNG8nLCAnZ3B0LTQtdHVyYm8nLCAnZ3B0LTQnLCAnZ3B0LTMuNS10dXJibyddLFxuICAgICAgICBjYXBhYmlsaXRpZXM6IHtcbiAgICAgICAgICB0ZXh0R2VuZXJhdGlvbjogdHJ1ZSxcbiAgICAgICAgICBpbWFnZUdlbmVyYXRpb246IHRydWUsXG4gICAgICAgICAgdmlkZW9BbmFseXNpczogdHJ1ZSxcbiAgICAgICAgICB0dHM6IHRydWUsXG4gICAgICAgIH0sXG4gICAgICAgIHByaWNpbmc6ICfku5jotLknLFxuICAgICAgICB3ZWJzaXRlOiAnaHR0cHM6Ly9vcGVuYWkuY29tJyxcbiAgICAgIH0sXG4gICAgICB7XG4gICAgICAgIGlkOiAnY2xhdWRlJyxcbiAgICAgICAgbmFtZTogJ0NsYXVkZSAoQW50aHJvcGljKScsXG4gICAgICAgIG1vZGVsczogWydjbGF1ZGUtMy01LXNvbm5ldC0yMDI0MTAyMicsICdjbGF1ZGUtMy1vcHVzJywgJ2NsYXVkZS0zLXNvbm5ldCddLFxuICAgICAgICBjYXBhYmlsaXRpZXM6IHtcbiAgICAgICAgICB0ZXh0R2VuZXJhdGlvbjogdHJ1ZSxcbiAgICAgICAgICBpbWFnZUdlbmVyYXRpb246IGZhbHNlLFxuICAgICAgICAgIHZpZGVvQW5hbHlzaXM6IHRydWUsXG4gICAgICAgICAgdHRzOiBmYWxzZSxcbiAgICAgICAgfSxcbiAgICAgICAgcHJpY2luZzogJ+S7mOi0uScsXG4gICAgICAgIHdlYnNpdGU6ICdodHRwczovL2FudGhyb3BpYy5jb20nLFxuICAgICAgfSxcbiAgICAgIHtcbiAgICAgICAgaWQ6ICdkZWVwc2VlaycsXG4gICAgICAgIG5hbWU6ICdEZWVwU2VlaycsXG4gICAgICAgIG1vZGVsczogWydkZWVwc2Vlay1jaGF0JywgJ2RlZXBzZWVrLWNvZGVyJ10sXG4gICAgICAgIGNhcGFiaWxpdGllczoge1xuICAgICAgICAgIHRleHRHZW5lcmF0aW9uOiB0cnVlLFxuICAgICAgICAgIGltYWdlR2VuZXJhdGlvbjogZmFsc2UsXG4gICAgICAgICAgdmlkZW9BbmFseXNpczogZmFsc2UsXG4gICAgICAgICAgdHRzOiBmYWxzZSxcbiAgICAgICAgfSxcbiAgICAgICAgcHJpY2luZzogJ+i2heS9juS7tycsXG4gICAgICAgIHdlYnNpdGU6ICdodHRwczovL2RlZXBzZWVrLmNvbScsXG4gICAgICB9LFxuICAgICAge1xuICAgICAgICBpZDogJ29sbGFtYScsXG4gICAgICAgIG5hbWU6ICdPbGxhbWEgKOacrOWcsCknLFxuICAgICAgICBtb2RlbHM6IFsnbGxhbWEzJywgJ3F3ZW4nLCAnbWlzdHJhbCddLFxuICAgICAgICBjYXBhYmlsaXRpZXM6IHtcbiAgICAgICAgICB0ZXh0R2VuZXJhdGlvbjogdHJ1ZSxcbiAgICAgICAgICBpbWFnZUdlbmVyYXRpb246IGZhbHNlLFxuICAgICAgICAgIHZpZGVvQW5hbHlzaXM6IGZhbHNlLFxuICAgICAgICAgIHR0czogZmFsc2UsXG4gICAgICAgIH0sXG4gICAgICAgIHByaWNpbmc6ICflhY3otLknLFxuICAgICAgICB3ZWJzaXRlOiAnaHR0cHM6Ly9vbGxhbWEuYWknLFxuICAgICAgfSxcbiAgICBdKVxuICB9XG5cbiAgY29uc3QgaGFuZGxlU3VibWl0ID0gYXN5bmMgKGU6IFJlYWN0LkZvcm1FdmVudCkgPT4ge1xuICAgIGUucHJldmVudERlZmF1bHQoKVxuXG4gICAgdHJ5IHtcbiAgICAgIGlmIChlZGl0aW5nTW9kZWwpIHtcbiAgICAgICAgYXdhaXQgYXBpLnB1dChgL2FpLW1vZGVscy8ke2VkaXRpbmdNb2RlbC5faWR9YCwgZm9ybURhdGEpXG4gICAgICB9IGVsc2Uge1xuICAgICAgICBhd2FpdCBhcGkucG9zdCgnL2FpLW1vZGVscycsIGZvcm1EYXRhKVxuICAgICAgfVxuXG4gICAgICBmZXRjaE1vZGVscygpXG4gICAgICBoYW5kbGVDbG9zZU1vZGFsKClcbiAgICB9IGNhdGNoIChlcnJvcjogYW55KSB7XG4gICAgICBhbGVydChlcnJvci5yZXNwb25zZT8uZGF0YT8uZXJyb3I/Lm1lc3NhZ2UgfHwgJ+aTjeS9nOWksei0pScpXG4gICAgfVxuICB9XG5cbiAgY29uc3QgaGFuZGxlRGVsZXRlID0gYXN5bmMgKGlkOiBzdHJpbmcpID0+IHtcbiAgICBpZiAoIWNvbmZpcm0oJ+ehruWumuimgeWIoOmZpOi/meS4qkFJ5qih5Z6L5ZCX77yfJykpIHJldHVyblxuXG4gICAgdHJ5IHtcbiAgICAgIGF3YWl0IGFwaS5kZWxldGUoYC9haS1tb2RlbHMvJHtpZH1gKVxuICAgICAgZmV0Y2hNb2RlbHMoKVxuICAgIH0gY2F0Y2ggKGVycm9yOiBhbnkpIHtcbiAgICAgIGFsZXJ0KGVycm9yLnJlc3BvbnNlPy5kYXRhPy5lcnJvcj8ubWVzc2FnZSB8fCAn5Yig6Zmk5aSx6LSlJylcbiAgICB9XG4gIH1cblxuICBjb25zdCBoYW5kbGVUZXN0ID0gYXN5bmMgKGlkOiBzdHJpbmcpID0+IHtcbiAgICBzZXRUZXN0aW5nKGlkKVxuICAgIHRyeSB7XG4gICAgICBjb25zdCByZXNwb25zZSA9IGF3YWl0IGFwaS5wb3N0KGAvYWktbW9kZWxzLyR7aWR9L3Rlc3RgKVxuICAgICAgaWYgKHJlc3BvbnNlLnN1Y2Nlc3MpIHtcbiAgICAgICAgYWxlcnQoJ+i/nuaOpea1i+ivleaIkOWKn++8gScpXG4gICAgICAgIGZldGNoTW9kZWxzKClcbiAgICAgIH0gZWxzZSB7XG4gICAgICAgIGFsZXJ0KCfov57mjqXmtYvor5XlpLHotKXvvJonICsgcmVzcG9uc2UuZGF0YS5kYXRhLm1lc3NhZ2UpXG4gICAgICB9XG4gICAgfSBjYXRjaCAoZXJyb3I6IGFueSkge1xuICAgICAgYWxlcnQoZXJyb3IucmVzcG9uc2U/LmRhdGE/LmVycm9yPy5tZXNzYWdlIHx8ICfmtYvor5XlpLHotKUnKVxuICAgIH0gZmluYWxseSB7XG4gICAgICBzZXRUZXN0aW5nKG51bGwpXG4gICAgfVxuICB9XG5cbiAgY29uc3QgaGFuZGxlRWRpdCA9IChtb2RlbDogQUlNb2RlbCkgPT4ge1xuICAgIHNldEVkaXRpbmdNb2RlbChtb2RlbClcbiAgICBzZXRGb3JtRGF0YSh7XG4gICAgICBuYW1lOiBtb2RlbC5uYW1lLFxuICAgICAgcHJvdmlkZXI6IG1vZGVsLnByb3ZpZGVyLFxuICAgICAgbW9kZWxJZDogbW9kZWwubW9kZWxJZCxcbiAgICAgIGFwaUtleTogbW9kZWwuYXBpS2V5IHx8ICcnLFxuICAgICAgYmFzZVVybDogbW9kZWwuYmFzZVVybCB8fCAnJyxcbiAgICAgIGRlc2NyaXB0aW9uOiBtb2RlbC5kZXNjcmlwdGlvbiB8fCAnJyxcbiAgICAgIGlzRGVmYXVsdDogbW9kZWwuaXNEZWZhdWx0LFxuICAgIH0pXG4gICAgc2V0U2hvd01vZGFsKHRydWUpXG4gIH1cblxuICBjb25zdCBoYW5kbGVDbG9zZU1vZGFsID0gKCkgPT4ge1xuICAgIHNldFNob3dNb2RhbChmYWxzZSlcbiAgICBzZXRFZGl0aW5nTW9kZWwobnVsbClcbiAgICBzZXRUZXN0UmVzdWx0KG51bGwpXG4gICAgc2V0Rm9ybURhdGEoe1xuICAgICAgbmFtZTogJycsXG4gICAgICBwcm92aWRlcjogJycsXG4gICAgICBtb2RlbElkOiAnJyxcbiAgICAgIGFwaUtleTogJycsXG4gICAgICBiYXNlVXJsOiAnJyxcbiAgICAgIGRlc2NyaXB0aW9uOiAnJyxcbiAgICAgIGlzRGVmYXVsdDogZmFsc2UsXG4gICAgfSlcbiAgfVxuXG4gIGNvbnN0IGhhbmRsZVRlc3RDb25uZWN0aW9uID0gYXN5bmMgKCkgPT4ge1xuICAgIC8vIOmqjOivgeW/heWhq+Wtl+autVxuICAgIGlmICghZm9ybURhdGEucHJvdmlkZXIgfHwgIWZvcm1EYXRhLm1vZGVsSWQpIHtcbiAgICAgIHNldFRlc3RSZXN1bHQoeyBzdWNjZXNzOiBmYWxzZSwgbWVzc2FnZTogJ+ivt+WFiOWhq+WGmeaPkOS+m+WVhuWSjOaooeWei0lEJyB9KVxuICAgICAgcmV0dXJuXG4gICAgfVxuXG4gICAgc2V0VGVzdGluZ0Nvbm5lY3Rpb24odHJ1ZSlcbiAgICBzZXRUZXN0UmVzdWx0KG51bGwpXG5cbiAgICB0cnkge1xuICAgICAgLy8g5Yib5bu65Li05pe25qih5Z6L6YWN572u6L+b6KGM5rWL6K+VXG4gICAgICBjb25zdCB0ZXN0Q29uZmlnID0ge1xuICAgICAgICBwcm92aWRlcjogZm9ybURhdGEucHJvdmlkZXIsXG4gICAgICAgIG1vZGVsSWQ6IGZvcm1EYXRhLm1vZGVsSWQsXG4gICAgICAgIGFwaUtleTogZm9ybURhdGEuYXBpS2V5LFxuICAgICAgICBiYXNlVXJsOiBmb3JtRGF0YS5iYXNlVXJsLFxuICAgICAgfVxuXG4gICAgICBjb25zdCByZXNwb25zZSA9IGF3YWl0IGFwaS5wb3N0KCcvYWktbW9kZWxzL3Rlc3QtY29ubmVjdGlvbicsIHRlc3RDb25maWcpXG4gICAgICBcbiAgICAgIGlmIChyZXNwb25zZS5zdWNjZXNzKSB7XG4gICAgICAgIHNldFRlc3RSZXN1bHQoeyBzdWNjZXNzOiB0cnVlLCBtZXNzYWdlOiAn6L+e5o6l5rWL6K+V5oiQ5Yqf77yB5qih5Z6L5Y+v5Lul5q2j5bi45L2/55SoJyB9KVxuICAgICAgfSBlbHNlIHtcbiAgICAgICAgc2V0VGVzdFJlc3VsdCh7IHN1Y2Nlc3M6IGZhbHNlLCBtZXNzYWdlOiByZXNwb25zZS5tZXNzYWdlIHx8ICfov57mjqXmtYvor5XlpLHotKUnIH0pXG4gICAgICB9XG4gICAgfSBjYXRjaCAoZXJyb3I6IGFueSkge1xuICAgICAgc2V0VGVzdFJlc3VsdCh7IFxuICAgICAgICBzdWNjZXNzOiBmYWxzZSwgXG4gICAgICAgIG1lc3NhZ2U6IGVycm9yLm1lc3NhZ2UgfHwgJ+i/nuaOpea1i+ivleWksei0pe+8jOivt+ajgOafpemFjee9ruaYr+WQpuato+ehricgXG4gICAgICB9KVxuICAgIH0gZmluYWxseSB7XG4gICAgICBzZXRUZXN0aW5nQ29ubmVjdGlvbihmYWxzZSlcbiAgICB9XG4gIH1cblxuICBjb25zdCBnZXRQcm92aWRlckluZm8gPSAocHJvdmlkZXJJZDogc3RyaW5nKSA9PiB7XG4gICAgcmV0dXJuIHByb3ZpZGVycy5maW5kKChwKSA9PiBwLmlkID09PSBwcm92aWRlcklkKVxuICB9XG5cbiAgY29uc3QgZ2V0U3RhdHVzQmFkZ2UgPSAoc3RhdHVzOiBzdHJpbmcpID0+IHtcbiAgICBjb25zdCBzdHlsZXMgPSB7XG4gICAgICBhY3RpdmU6ICdiZy1ncmVlbi01MDAvMjAgdGV4dC1ncmVlbi00MDAgYm9yZGVyLWdyZWVuLTUwMC8zMCcsXG4gICAgICBpbmFjdGl2ZTogJ2JnLWdyYXktNTAwLzIwIHRleHQtZ3JheS00MDAgYm9yZGVyLWdyYXktNTAwLzMwJyxcbiAgICAgIGVycm9yOiAnYmctcmVkLTUwMC8yMCB0ZXh0LXJlZC00MDAgYm9yZGVyLXJlZC01MDAvMzAnLFxuICAgIH1cblxuICAgIGNvbnN0IGljb25zID0ge1xuICAgICAgYWN0aXZlOiA8Q2hlY2sgY2xhc3NOYW1lPVwidy0zIGgtM1wiIC8+LFxuICAgICAgaW5hY3RpdmU6IDxBbGVydENpcmNsZSBjbGFzc05hbWU9XCJ3LTMgaC0zXCIgLz4sXG4gICAgICBlcnJvcjogPFggY2xhc3NOYW1lPVwidy0zIGgtM1wiIC8+LFxuICAgIH1cblxuICAgIGNvbnN0IGxhYmVscyA9IHtcbiAgICAgIGFjdGl2ZTogJ+W3sua/gOa0uycsXG4gICAgICBpbmFjdGl2ZTogJ+acqua/gOa0uycsXG4gICAgICBlcnJvcjogJ+mUmeivrycsXG4gICAgfVxuXG4gICAgcmV0dXJuIChcbiAgICAgIDxzcGFuIGNsYXNzTmFtZT17YGlubGluZS1mbGV4IGl0ZW1zLWNlbnRlciBnYXAtMSBweC0yIHB5LTEgcm91bmRlZC1mdWxsIHRleHQteHMgYm9yZGVyICR7c3R5bGVzW3N0YXR1cyBhcyBrZXlvZiB0eXBlb2Ygc3R5bGVzXX1gfT5cbiAgICAgICAge2ljb25zW3N0YXR1cyBhcyBrZXlvZiB0eXBlb2YgaWNvbnNdfVxuICAgICAgICB7bGFiZWxzW3N0YXR1cyBhcyBrZXlvZiB0eXBlb2YgbGFiZWxzXX1cbiAgICAgIDwvc3Bhbj5cbiAgICApXG4gIH1cblxuICBpZiAobG9hZGluZykge1xuICAgIHJldHVybiAoXG4gICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtY2VudGVyIGp1c3RpZnktY2VudGVyIGgtc2NyZWVuXCI+XG4gICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidGV4dC1ncmF5LTQwMFwiPuWKoOi9veS4rS4uLjwvZGl2PlxuICAgICAgPC9kaXY+XG4gICAgKVxuICB9XG5cbiAgcmV0dXJuIChcbiAgICA8ZGl2IGNsYXNzTmFtZT1cInAtNlwiPlxuICAgICAgey8qIEhlYWRlciAqL31cbiAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1iZXR3ZWVuIG1iLTZcIj5cbiAgICAgICAgPGRpdj5cbiAgICAgICAgICA8aDEgY2xhc3NOYW1lPVwidGV4dC0yeGwgZm9udC1ib2xkIHRleHQtd2hpdGUgbWItMlwiPkFJ5qih5Z6L566h55CGPC9oMT5cbiAgICAgICAgICA8cCBjbGFzc05hbWU9XCJ0ZXh0LWdyYXktNDAwXCI+6YWN572u5ZKM566h55CG5oKo55qEQUnmnI3liqE8L3A+XG4gICAgICAgIDwvZGl2PlxuICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgb25DbGljaz17KCkgPT4gc2V0U2hvd01vZGFsKHRydWUpfVxuICAgICAgICAgIGNsYXNzTmFtZT1cImZsZXggaXRlbXMtY2VudGVyIGdhcC0yIHB4LTQgcHktMiBiZy1ncmFkaWVudC10by1yIGZyb20tcHVycGxlLTUwMCB0by1waW5rLTUwMCB0ZXh0LXdoaXRlIHJvdW5kZWQtbGcgaG92ZXI6c2hhZG93LWxnIGhvdmVyOnNoYWRvdy1wdXJwbGUtNTAwLzUwIHRyYW5zaXRpb24tYWxsXCJcbiAgICAgICAgPlxuICAgICAgICAgIDxQbHVzIGNsYXNzTmFtZT1cInctNSBoLTVcIiAvPlxuICAgICAgICAgIOa3u+WKoOaooeWei1xuICAgICAgICA8L2J1dHRvbj5cbiAgICAgIDwvZGl2PlxuXG4gICAgICB7LyogTW9kZWxzIEdyaWQgKi99XG4gICAgICA8ZGl2IGNsYXNzTmFtZT1cImdyaWQgZ3JpZC1jb2xzLTEgbWQ6Z3JpZC1jb2xzLTIgbGc6Z3JpZC1jb2xzLTMgZ2FwLTRcIj5cbiAgICAgICAge21vZGVscy5tYXAoKG1vZGVsKSA9PiB7XG4gICAgICAgICAgY29uc3QgcHJvdmlkZXJJbmZvID0gZ2V0UHJvdmlkZXJJbmZvKG1vZGVsLnByb3ZpZGVyKVxuXG4gICAgICAgICAgcmV0dXJuIChcbiAgICAgICAgICAgIDxkaXZcbiAgICAgICAgICAgICAga2V5PXttb2RlbC5faWR9XG4gICAgICAgICAgICAgIGNsYXNzTmFtZT1cImJnLWdyYXktODAwLzUwIGJhY2tkcm9wLWJsdXItc20gYm9yZGVyIGJvcmRlci1ncmF5LTcwMCByb3VuZGVkLWxnIHAtNCBob3Zlcjpib3JkZXItcHVycGxlLTUwMC81MCB0cmFuc2l0aW9uLWFsbFwiXG4gICAgICAgICAgICA+XG4gICAgICAgICAgICAgIHsvKiBIZWFkZXIgKi99XG4gICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1zdGFydCBqdXN0aWZ5LWJldHdlZW4gbWItM1wiPlxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleC0xXCI+XG4gICAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtY2VudGVyIGdhcC0yIG1iLTFcIj5cbiAgICAgICAgICAgICAgICAgICAgPGgzIGNsYXNzTmFtZT1cInRleHQtbGcgZm9udC1zZW1pYm9sZCB0ZXh0LXdoaXRlXCI+e21vZGVsLm5hbWV9PC9oMz5cbiAgICAgICAgICAgICAgICAgICAge21vZGVsLmlzRGVmYXVsdCAmJiAoXG4gICAgICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwicHgtMiBweS0wLjUgYmctcHVycGxlLTUwMC8yMCB0ZXh0LXB1cnBsZS00MDAgdGV4dC14cyByb3VuZGVkLWZ1bGwgYm9yZGVyIGJvcmRlci1wdXJwbGUtNTAwLzMwXCI+XG4gICAgICAgICAgICAgICAgICAgICAgICDpu5jorqRcbiAgICAgICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgICAgICl9XG4gICAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICAgIDxwIGNsYXNzTmFtZT1cInRleHQtc20gdGV4dC1ncmF5LTQwMFwiPntwcm92aWRlckluZm8/Lm5hbWUgfHwgbW9kZWwucHJvdmlkZXJ9PC9wPlxuICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgIHtnZXRTdGF0dXNCYWRnZShtb2RlbC5zdGF0dXMpfVxuICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICB7LyogTW9kZWwgSW5mbyAqL31cbiAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJzcGFjZS15LTIgbWItNFwiPlxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1iZXR3ZWVuIHRleHQtc21cIj5cbiAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInRleHQtZ3JheS00MDBcIj7mqKHlnotJRDo8L3NwYW4+XG4gICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJ0ZXh0LXdoaXRlIGZvbnQtbW9ubyB0ZXh0LXhzXCI+e21vZGVsLm1vZGVsSWR9PC9zcGFuPlxuICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgIHttb2RlbC5iYXNlVXJsICYmIChcbiAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1iZXR3ZWVuIHRleHQtc21cIj5cbiAgICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidGV4dC1ncmF5LTQwMFwiPkJhc2UgVVJMOjwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidGV4dC13aGl0ZSBmb250LW1vbm8gdGV4dC14cyB0cnVuY2F0ZSBtYXgtdy1bMTUwcHhdXCI+XG4gICAgICAgICAgICAgICAgICAgICAge21vZGVsLmJhc2VVcmx9XG4gICAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICl9XG4gICAgICAgICAgICAgIDwvZGl2PlxuXG4gICAgICAgICAgICAgIHsvKiBDYXBhYmlsaXRpZXMgKi99XG4gICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBmbGV4LXdyYXAgZ2FwLTEgbWItNFwiPlxuICAgICAgICAgICAgICAgIHttb2RlbC5jYXBhYmlsaXRpZXMudGV4dEdlbmVyYXRpb24gJiYgKFxuICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwicHgtMiBweS0xIGJnLWJsdWUtNTAwLzIwIHRleHQtYmx1ZS00MDAgdGV4dC14cyByb3VuZGVkIGJvcmRlciBib3JkZXItYmx1ZS01MDAvMzBcIj5cbiAgICAgICAgICAgICAgICAgICAg5paH5pys55Sf5oiQXG4gICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICB7bW9kZWwuY2FwYWJpbGl0aWVzLnZpZGVvQW5hbHlzaXMgJiYgKFxuICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwicHgtMiBweS0xIGJnLWdyZWVuLTUwMC8yMCB0ZXh0LWdyZWVuLTQwMCB0ZXh0LXhzIHJvdW5kZWQgYm9yZGVyIGJvcmRlci1ncmVlbi01MDAvMzBcIj5cbiAgICAgICAgICAgICAgICAgICAg6KeG6aKR5YiG5p6QXG4gICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICB7bW9kZWwuY2FwYWJpbGl0aWVzLnR0cyAmJiAoXG4gICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJweC0yIHB5LTEgYmcteWVsbG93LTUwMC8yMCB0ZXh0LXllbGxvdy00MDAgdGV4dC14cyByb3VuZGVkIGJvcmRlciBib3JkZXIteWVsbG93LTUwMC8zMFwiPlxuICAgICAgICAgICAgICAgICAgICDor63pn7PlkIjmiJBcbiAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICApfVxuICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICB7LyogRGVzY3JpcHRpb24gKi99XG4gICAgICAgICAgICAgIHttb2RlbC5kZXNjcmlwdGlvbiAmJiAoXG4gICAgICAgICAgICAgICAgPHAgY2xhc3NOYW1lPVwidGV4dC1zbSB0ZXh0LWdyYXktNDAwIG1iLTQgbGluZS1jbGFtcC0yXCI+e21vZGVsLmRlc2NyaXB0aW9ufTwvcD5cbiAgICAgICAgICAgICAgKX1cblxuICAgICAgICAgICAgICB7LyogQWN0aW9ucyAqL31cbiAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBnYXAtMlwiPlxuICAgICAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgICAgIG9uQ2xpY2s9eygpID0+IGhhbmRsZVRlc3QobW9kZWwuX2lkKX1cbiAgICAgICAgICAgICAgICAgIGRpc2FibGVkPXt0ZXN0aW5nID09PSBtb2RlbC5faWR9XG4gICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJmbGV4LTEgZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1jZW50ZXIgZ2FwLTIgcHgtMyBweS0yIGJnLWdyYXktNzAwIHRleHQtd2hpdGUgcm91bmRlZC1sZyBob3ZlcjpiZy1ncmF5LTYwMCB0cmFuc2l0aW9uLWNvbG9ycyBkaXNhYmxlZDpvcGFjaXR5LTUwXCJcbiAgICAgICAgICAgICAgICA+XG4gICAgICAgICAgICAgICAgICA8VGVzdFR1YmUgY2xhc3NOYW1lPVwidy00IGgtNFwiIC8+XG4gICAgICAgICAgICAgICAgICB7dGVzdGluZyA9PT0gbW9kZWwuX2lkID8gJ+a1i+ivleS4rS4uLicgOiAn5rWL6K+V6L+e5o6lJ31cbiAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiBoYW5kbGVFZGl0KG1vZGVsKX1cbiAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInAtMiBiZy1ncmF5LTcwMCB0ZXh0LXdoaXRlIHJvdW5kZWQtbGcgaG92ZXI6YmctZ3JheS02MDAgdHJhbnNpdGlvbi1jb2xvcnNcIlxuICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgIDxFZGl0MiBjbGFzc05hbWU9XCJ3LTQgaC00XCIgLz5cbiAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiBoYW5kbGVEZWxldGUobW9kZWwuX2lkKX1cbiAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInAtMiBiZy1yZWQtNTAwLzIwIHRleHQtcmVkLTQwMCByb3VuZGVkLWxnIGhvdmVyOmJnLXJlZC01MDAvMzAgdHJhbnNpdGlvbi1jb2xvcnNcIlxuICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgIDxUcmFzaDIgY2xhc3NOYW1lPVwidy00IGgtNFwiIC8+XG4gICAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgKVxuICAgICAgICB9KX1cblxuICAgICAgICB7bW9kZWxzLmxlbmd0aCA9PT0gMCAmJiAoXG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJjb2wtc3Bhbi1mdWxsIHRleHQtY2VudGVyIHB5LTEyXCI+XG4gICAgICAgICAgICA8cCBjbGFzc05hbWU9XCJ0ZXh0LWdyYXktNDAwIG1iLTRcIj7ov5jmsqHmnInphY3nva5BSeaooeWeizwvcD5cbiAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgb25DbGljaz17KCkgPT4gc2V0U2hvd01vZGFsKHRydWUpfVxuICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ0ZXh0LXB1cnBsZS00MDAgaG92ZXI6dGV4dC1wdXJwbGUtMzAwIHRyYW5zaXRpb24tY29sb3JzXCJcbiAgICAgICAgICAgID5cbiAgICAgICAgICAgICAg54K55Ye75re75Yqg56ys5LiA5Liq5qih5Z6LXG4gICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgKX1cbiAgICAgIDwvZGl2PlxuXG4gICAgICB7LyogTW9kYWwgKi99XG4gICAgICB7c2hvd01vZGFsICYmIChcbiAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmaXhlZCBpbnNldC0wIGJnLWJsYWNrLzUwIGJhY2tkcm9wLWJsdXItc20gZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1jZW50ZXIgei01MCBwLTRcIj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImJnLWdyYXktODAwIHJvdW5kZWQtbGcgbWF4LXctMnhsIHctZnVsbCBtYXgtaC1bOTB2aF0gb3ZlcmZsb3cteS1hdXRvXCI+XG4gICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInAtNlwiPlxuICAgICAgICAgICAgICA8aDIgY2xhc3NOYW1lPVwidGV4dC0yeGwgZm9udC1ib2xkIHRleHQtd2hpdGUgbWItNlwiPlxuICAgICAgICAgICAgICAgIHtlZGl0aW5nTW9kZWwgPyAn57yW6L6R5qih5Z6LJyA6ICfmt7vliqDmqKHlnosnfVxuICAgICAgICAgICAgICA8L2gyPlxuXG4gICAgICAgICAgICAgIDxmb3JtIG9uU3VibWl0PXtoYW5kbGVTdWJtaXR9IGNsYXNzTmFtZT1cInNwYWNlLXktNFwiPlxuICAgICAgICAgICAgICAgIHsvKiBOYW1lICovfVxuICAgICAgICAgICAgICAgIDxkaXY+XG4gICAgICAgICAgICAgICAgICA8bGFiZWwgY2xhc3NOYW1lPVwiYmxvY2sgdGV4dC1zbSBmb250LW1lZGl1bSB0ZXh0LWdyYXktMzAwIG1iLTJcIj5cbiAgICAgICAgICAgICAgICAgICAg5qih5Z6L5ZCN56ewICpcbiAgICAgICAgICAgICAgICAgIDwvbGFiZWw+XG4gICAgICAgICAgICAgICAgICA8aW5wdXRcbiAgICAgICAgICAgICAgICAgICAgdHlwZT1cInRleHRcIlxuICAgICAgICAgICAgICAgICAgICByZXF1aXJlZFxuICAgICAgICAgICAgICAgICAgICB2YWx1ZT17Zm9ybURhdGEubmFtZX1cbiAgICAgICAgICAgICAgICAgICAgb25DaGFuZ2U9eyhlKSA9PiBzZXRGb3JtRGF0YSh7IC4uLmZvcm1EYXRhLCBuYW1lOiBlLnRhcmdldC52YWx1ZSB9KX1cbiAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwidy1mdWxsIHB4LTQgcHktMiBiZy1ncmF5LTcwMCBib3JkZXIgYm9yZGVyLWdyYXktNjAwIHJvdW5kZWQtbGcgdGV4dC13aGl0ZSBmb2N1czpvdXRsaW5lLW5vbmUgZm9jdXM6Ym9yZGVyLXB1cnBsZS01MDBcIlxuICAgICAgICAgICAgICAgICAgICBwbGFjZWhvbGRlcj1cIuS+i+WmgjogR1BULTQgVHVyYm9cIlxuICAgICAgICAgICAgICAgICAgLz5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIHsvKiBQcm92aWRlciAqL31cbiAgICAgICAgICAgICAgICA8ZGl2PlxuICAgICAgICAgICAgICAgICAgPGxhYmVsIGNsYXNzTmFtZT1cImJsb2NrIHRleHQtc20gZm9udC1tZWRpdW0gdGV4dC1ncmF5LTMwMCBtYi0yXCI+XG4gICAgICAgICAgICAgICAgICAgIOaPkOS+m+WVhiAqXG4gICAgICAgICAgICAgICAgICA8L2xhYmVsPlxuICAgICAgICAgICAgICAgICAgPHNlbGVjdFxuICAgICAgICAgICAgICAgICAgICByZXF1aXJlZFxuICAgICAgICAgICAgICAgICAgICB2YWx1ZT17Zm9ybURhdGEucHJvdmlkZXJ9XG4gICAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsoZSkgPT4gc2V0Rm9ybURhdGEoeyAuLi5mb3JtRGF0YSwgcHJvdmlkZXI6IGUudGFyZ2V0LnZhbHVlIH0pfVxuICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ3LWZ1bGwgcHgtNCBweS0yIGJnLWdyYXktNzAwIGJvcmRlciBib3JkZXItZ3JheS02MDAgcm91bmRlZC1sZyB0ZXh0LXdoaXRlIGZvY3VzOm91dGxpbmUtbm9uZSBmb2N1czpib3JkZXItcHVycGxlLTUwMFwiXG4gICAgICAgICAgICAgICAgICA+XG4gICAgICAgICAgICAgICAgICAgIDxvcHRpb24gdmFsdWU9XCJcIj7pgInmi6nmj5DkvpvllYY8L29wdGlvbj5cbiAgICAgICAgICAgICAgICAgICAge3Byb3ZpZGVycy5sZW5ndGggPT09IDAgJiYgKFxuICAgICAgICAgICAgICAgICAgICAgIDxvcHRpb24gdmFsdWU9XCJcIiBkaXNhYmxlZD5cbiAgICAgICAgICAgICAgICAgICAgICAgIOWKoOi9veS4rS4uLlxuICAgICAgICAgICAgICAgICAgICAgIDwvb3B0aW9uPlxuICAgICAgICAgICAgICAgICAgICApfVxuICAgICAgICAgICAgICAgICAgICB7cHJvdmlkZXJzLm1hcCgocHJvdmlkZXIpID0+IChcbiAgICAgICAgICAgICAgICAgICAgICA8b3B0aW9uIGtleT17cHJvdmlkZXIuaWR9IHZhbHVlPXtwcm92aWRlci5pZH0+XG4gICAgICAgICAgICAgICAgICAgICAgICB7cHJvdmlkZXIubmFtZX0gKHtwcm92aWRlci5wcmljaW5nfSlcbiAgICAgICAgICAgICAgICAgICAgICA8L29wdGlvbj5cbiAgICAgICAgICAgICAgICAgICAgKSl9XG4gICAgICAgICAgICAgICAgICA8L3NlbGVjdD5cbiAgICAgICAgICAgICAgICAgIHtwcm92aWRlcnMubGVuZ3RoID09PSAwICYmIChcbiAgICAgICAgICAgICAgICAgICAgPHAgY2xhc3NOYW1lPVwibXQtMSB0ZXh0LXhzIHRleHQteWVsbG93LTQwMFwiPlxuICAgICAgICAgICAgICAgICAgICAgIOKaoO+4jyDmj5DkvpvllYbliJfooajliqDovb3lpLHotKXvvIzor7fliLfmlrDpobXpnaLph43or5VcbiAgICAgICAgICAgICAgICAgICAgPC9wPlxuICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIHsvKiBNb2RlbCBJRCAqL31cbiAgICAgICAgICAgICAgICA8ZGl2PlxuICAgICAgICAgICAgICAgICAgPGxhYmVsIGNsYXNzTmFtZT1cImJsb2NrIHRleHQtc20gZm9udC1tZWRpdW0gdGV4dC1ncmF5LTMwMCBtYi0yXCI+XG4gICAgICAgICAgICAgICAgICAgIOaooeWei0lEICpcbiAgICAgICAgICAgICAgICAgIDwvbGFiZWw+XG4gICAgICAgICAgICAgICAgICA8aW5wdXRcbiAgICAgICAgICAgICAgICAgICAgdHlwZT1cInRleHRcIlxuICAgICAgICAgICAgICAgICAgICByZXF1aXJlZFxuICAgICAgICAgICAgICAgICAgICB2YWx1ZT17Zm9ybURhdGEubW9kZWxJZH1cbiAgICAgICAgICAgICAgICAgICAgb25DaGFuZ2U9eyhlKSA9PiBzZXRGb3JtRGF0YSh7IC4uLmZvcm1EYXRhLCBtb2RlbElkOiBlLnRhcmdldC52YWx1ZSB9KX1cbiAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwidy1mdWxsIHB4LTQgcHktMiBiZy1ncmF5LTcwMCBib3JkZXIgYm9yZGVyLWdyYXktNjAwIHJvdW5kZWQtbGcgdGV4dC13aGl0ZSBmb2N1czpvdXRsaW5lLW5vbmUgZm9jdXM6Ym9yZGVyLXB1cnBsZS01MDBcIlxuICAgICAgICAgICAgICAgICAgICBwbGFjZWhvbGRlcj1cIuS+i+WmgjogZ3B0LTQtdHVyYm9cIlxuICAgICAgICAgICAgICAgICAgLz5cbiAgICAgICAgICAgICAgICAgIHtmb3JtRGF0YS5wcm92aWRlciAmJiBnZXRQcm92aWRlckluZm8oZm9ybURhdGEucHJvdmlkZXIpICYmIChcbiAgICAgICAgICAgICAgICAgICAgPHAgY2xhc3NOYW1lPVwibXQtMSB0ZXh0LXhzIHRleHQtZ3JheS00MDBcIj5cbiAgICAgICAgICAgICAgICAgICAgICDlj6/nlKjmqKHlnos6IHtnZXRQcm92aWRlckluZm8oZm9ybURhdGEucHJvdmlkZXIpIS5tb2RlbHMuam9pbignLCAnKX1cbiAgICAgICAgICAgICAgICAgICAgPC9wPlxuICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIHsvKiBBUEkgS2V5ICovfVxuICAgICAgICAgICAgICAgIDxkaXY+XG4gICAgICAgICAgICAgICAgICA8bGFiZWwgY2xhc3NOYW1lPVwiYmxvY2sgdGV4dC1zbSBmb250LW1lZGl1bSB0ZXh0LWdyYXktMzAwIG1iLTJcIj5cbiAgICAgICAgICAgICAgICAgICAgQVBJIEtleVxuICAgICAgICAgICAgICAgICAgPC9sYWJlbD5cbiAgICAgICAgICAgICAgICAgIDxpbnB1dFxuICAgICAgICAgICAgICAgICAgICB0eXBlPVwicGFzc3dvcmRcIlxuICAgICAgICAgICAgICAgICAgICB2YWx1ZT17Zm9ybURhdGEuYXBpS2V5fVxuICAgICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KGUpID0+IHNldEZvcm1EYXRhKHsgLi4uZm9ybURhdGEsIGFwaUtleTogZS50YXJnZXQudmFsdWUgfSl9XG4gICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInctZnVsbCBweC00IHB5LTIgYmctZ3JheS03MDAgYm9yZGVyIGJvcmRlci1ncmF5LTYwMCByb3VuZGVkLWxnIHRleHQtd2hpdGUgZm9jdXM6b3V0bGluZS1ub25lIGZvY3VzOmJvcmRlci1wdXJwbGUtNTAwXCJcbiAgICAgICAgICAgICAgICAgICAgcGxhY2Vob2xkZXI9XCJzay0uLi5cIlxuICAgICAgICAgICAgICAgICAgLz5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIHsvKiBCYXNlIFVSTCAqL31cbiAgICAgICAgICAgICAgICA8ZGl2PlxuICAgICAgICAgICAgICAgICAgPGxhYmVsIGNsYXNzTmFtZT1cImJsb2NrIHRleHQtc20gZm9udC1tZWRpdW0gdGV4dC1ncmF5LTMwMCBtYi0yXCI+XG4gICAgICAgICAgICAgICAgICAgIEJhc2UgVVJMICjlj6/pgIkpXG4gICAgICAgICAgICAgICAgICA8L2xhYmVsPlxuICAgICAgICAgICAgICAgICAgPGlucHV0XG4gICAgICAgICAgICAgICAgICAgIHR5cGU9XCJ0ZXh0XCJcbiAgICAgICAgICAgICAgICAgICAgdmFsdWU9e2Zvcm1EYXRhLmJhc2VVcmx9XG4gICAgICAgICAgICAgICAgICAgIG9uQ2hhbmdlPXsoZSkgPT4gc2V0Rm9ybURhdGEoeyAuLi5mb3JtRGF0YSwgYmFzZVVybDogZS50YXJnZXQudmFsdWUgfSl9XG4gICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInctZnVsbCBweC00IHB5LTIgYmctZ3JheS03MDAgYm9yZGVyIGJvcmRlci1ncmF5LTYwMCByb3VuZGVkLWxnIHRleHQtd2hpdGUgZm9jdXM6b3V0bGluZS1ub25lIGZvY3VzOmJvcmRlci1wdXJwbGUtNTAwXCJcbiAgICAgICAgICAgICAgICAgICAgcGxhY2Vob2xkZXI9XCJodHRwczovL2FwaS5vcGVuYWkuY29tL3YxXCJcbiAgICAgICAgICAgICAgICAgIC8+XG4gICAgICAgICAgICAgICAgPC9kaXY+XG5cbiAgICAgICAgICAgICAgICB7LyogRGVzY3JpcHRpb24gKi99XG4gICAgICAgICAgICAgICAgPGRpdj5cbiAgICAgICAgICAgICAgICAgIDxsYWJlbCBjbGFzc05hbWU9XCJibG9jayB0ZXh0LXNtIGZvbnQtbWVkaXVtIHRleHQtZ3JheS0zMDAgbWItMlwiPlxuICAgICAgICAgICAgICAgICAgICDmj4/ov7AgKOWPr+mAiSlcbiAgICAgICAgICAgICAgICAgIDwvbGFiZWw+XG4gICAgICAgICAgICAgICAgICA8dGV4dGFyZWFcbiAgICAgICAgICAgICAgICAgICAgdmFsdWU9e2Zvcm1EYXRhLmRlc2NyaXB0aW9ufVxuICAgICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KGUpID0+IHNldEZvcm1EYXRhKHsgLi4uZm9ybURhdGEsIGRlc2NyaXB0aW9uOiBlLnRhcmdldC52YWx1ZSB9KX1cbiAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwidy1mdWxsIHB4LTQgcHktMiBiZy1ncmF5LTcwMCBib3JkZXIgYm9yZGVyLWdyYXktNjAwIHJvdW5kZWQtbGcgdGV4dC13aGl0ZSBmb2N1czpvdXRsaW5lLW5vbmUgZm9jdXM6Ym9yZGVyLXB1cnBsZS01MDBcIlxuICAgICAgICAgICAgICAgICAgICByb3dzPXszfVxuICAgICAgICAgICAgICAgICAgICBwbGFjZWhvbGRlcj1cIuaooeWei+eahOeUqOmAlOWSjOeJueeCuS4uLlwiXG4gICAgICAgICAgICAgICAgICAvPlxuICAgICAgICAgICAgICAgIDwvZGl2PlxuXG4gICAgICAgICAgICAgICAgey8qIElzIERlZmF1bHQgKi99XG4gICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBnYXAtMlwiPlxuICAgICAgICAgICAgICAgICAgPGlucHV0XG4gICAgICAgICAgICAgICAgICAgIHR5cGU9XCJjaGVja2JveFwiXG4gICAgICAgICAgICAgICAgICAgIGlkPVwiaXNEZWZhdWx0XCJcbiAgICAgICAgICAgICAgICAgICAgY2hlY2tlZD17Zm9ybURhdGEuaXNEZWZhdWx0fVxuICAgICAgICAgICAgICAgICAgICBvbkNoYW5nZT17KGUpID0+IHNldEZvcm1EYXRhKHsgLi4uZm9ybURhdGEsIGlzRGVmYXVsdDogZS50YXJnZXQuY2hlY2tlZCB9KX1cbiAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwidy00IGgtNCByb3VuZGVkIGJvcmRlci1ncmF5LTYwMCBiZy1ncmF5LTcwMCB0ZXh0LXB1cnBsZS01MDAgZm9jdXM6cmluZy1wdXJwbGUtNTAwXCJcbiAgICAgICAgICAgICAgICAgIC8+XG4gICAgICAgICAgICAgICAgICA8bGFiZWwgaHRtbEZvcj1cImlzRGVmYXVsdFwiIGNsYXNzTmFtZT1cInRleHQtc20gdGV4dC1ncmF5LTMwMFwiPlxuICAgICAgICAgICAgICAgICAgICDorr7kuLror6Xmj5DkvpvllYbnmoTpu5jorqTmqKHlnotcbiAgICAgICAgICAgICAgICAgIDwvbGFiZWw+XG4gICAgICAgICAgICAgICAgPC9kaXY+XG5cbiAgICAgICAgICAgICAgICB7LyogVGVzdCBDb25uZWN0aW9uIEJ1dHRvbiAqL31cbiAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInB0LTJcIj5cbiAgICAgICAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgICAgICAgdHlwZT1cImJ1dHRvblwiXG4gICAgICAgICAgICAgICAgICAgIG9uQ2xpY2s9e2hhbmRsZVRlc3RDb25uZWN0aW9ufVxuICAgICAgICAgICAgICAgICAgICBkaXNhYmxlZD17dGVzdGluZ0Nvbm5lY3Rpb24gfHwgIWZvcm1EYXRhLnByb3ZpZGVyIHx8ICFmb3JtRGF0YS5tb2RlbElkfVxuICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJ3LWZ1bGwgZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1jZW50ZXIgZ2FwLTIgcHgtNCBweS0yIGJnLWJsdWUtNTAwLzIwIHRleHQtYmx1ZS00MDAgYm9yZGVyIGJvcmRlci1ibHVlLTUwMC8zMCByb3VuZGVkLWxnIGhvdmVyOmJnLWJsdWUtNTAwLzMwIHRyYW5zaXRpb24tY29sb3JzIGRpc2FibGVkOm9wYWNpdHktNTAgZGlzYWJsZWQ6Y3Vyc29yLW5vdC1hbGxvd2VkXCJcbiAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgPFRlc3RUdWJlIGNsYXNzTmFtZT1cInctNCBoLTRcIiAvPlxuICAgICAgICAgICAgICAgICAgICB7dGVzdGluZ0Nvbm5lY3Rpb24gPyAn5rWL6K+V5LitLi4uJyA6ICfmtYvor5Xov57mjqUnfVxuICAgICAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICAgICAgICBcbiAgICAgICAgICAgICAgICAgIHsvKiBUZXN0IFJlc3VsdCAqL31cbiAgICAgICAgICAgICAgICAgIHt0ZXN0UmVzdWx0ICYmIChcbiAgICAgICAgICAgICAgICAgICAgPGRpdlxuICAgICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT17YG10LTMgcC0zIHJvdW5kZWQtbGcgYm9yZGVyIGZsZXggaXRlbXMtc3RhcnQgZ2FwLTIgJHtcbiAgICAgICAgICAgICAgICAgICAgICAgIHRlc3RSZXN1bHQuc3VjY2Vzc1xuICAgICAgICAgICAgICAgICAgICAgICAgICA/ICdiZy1ncmVlbi01MDAvMTAgYm9yZGVyLWdyZWVuLTUwMC8zMCB0ZXh0LWdyZWVuLTQwMCdcbiAgICAgICAgICAgICAgICAgICAgICAgICAgOiAnYmctcmVkLTUwMC8xMCBib3JkZXItcmVkLTUwMC8zMCB0ZXh0LXJlZC00MDAnXG4gICAgICAgICAgICAgICAgICAgICAgfWB9XG4gICAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgICB7dGVzdFJlc3VsdC5zdWNjZXNzID8gKFxuICAgICAgICAgICAgICAgICAgICAgICAgPENoZWNrIGNsYXNzTmFtZT1cInctNSBoLTUgZmxleC1zaHJpbmstMCBtdC0wLjVcIiAvPlxuICAgICAgICAgICAgICAgICAgICAgICkgOiAoXG4gICAgICAgICAgICAgICAgICAgICAgICA8QWxlcnRDaXJjbGUgY2xhc3NOYW1lPVwidy01IGgtNSBmbGV4LXNocmluay0wIG10LTAuNVwiIC8+XG4gICAgICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJ0ZXh0LXNtXCI+e3Rlc3RSZXN1bHQubWVzc2FnZX08L3NwYW4+XG4gICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIHsvKiBBY3Rpb25zICovfVxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIgZ2FwLTMgcHQtNFwiPlxuICAgICAgICAgICAgICAgICAgPGJ1dHRvblxuICAgICAgICAgICAgICAgICAgICB0eXBlPVwic3VibWl0XCJcbiAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwiZmxleC0xIHB4LTQgcHktMiBiZy1ncmFkaWVudC10by1yIGZyb20tcHVycGxlLTUwMCB0by1waW5rLTUwMCB0ZXh0LXdoaXRlIHJvdW5kZWQtbGcgaG92ZXI6c2hhZG93LWxnIGhvdmVyOnNoYWRvdy1wdXJwbGUtNTAwLzUwIHRyYW5zaXRpb24tYWxsXCJcbiAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAge2VkaXRpbmdNb2RlbCA/ICfkv53lrZgnIDogJ+a3u+WKoCd9XG4gICAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgICAgICAgdHlwZT1cImJ1dHRvblwiXG4gICAgICAgICAgICAgICAgICAgIG9uQ2xpY2s9e2hhbmRsZUNsb3NlTW9kYWx9XG4gICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cImZsZXgtMSBweC00IHB5LTIgYmctZ3JheS03MDAgdGV4dC13aGl0ZSByb3VuZGVkLWxnIGhvdmVyOmJnLWdyYXktNjAwIHRyYW5zaXRpb24tY29sb3JzXCJcbiAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAg5Y+W5raIXG4gICAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgPC9mb3JtPlxuICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgPC9kaXY+XG4gICAgICAgIDwvZGl2PlxuICAgICAgKX1cbiAgICA8L2Rpdj5cbiAgKVxufVxuIl0sIm5hbWVzIjpbInVzZVN0YXRlIiwidXNlRWZmZWN0IiwiUGx1cyIsIkVkaXQyIiwiVHJhc2gyIiwiVGVzdFR1YmUiLCJDaGVjayIsIlgiLCJBbGVydENpcmNsZSIsImFwaSIsIkFJTW9kZWxzIiwibW9kZWxzIiwic2V0TW9kZWxzIiwicHJvdmlkZXJzIiwic2V0UHJvdmlkZXJzIiwibG9hZGluZyIsInNldExvYWRpbmciLCJzaG93TW9kYWwiLCJzZXRTaG93TW9kYWwiLCJlZGl0aW5nTW9kZWwiLCJzZXRFZGl0aW5nTW9kZWwiLCJ0ZXN0aW5nIiwic2V0VGVzdGluZyIsInRlc3RpbmdDb25uZWN0aW9uIiwic2V0VGVzdGluZ0Nvbm5lY3Rpb24iLCJ0ZXN0UmVzdWx0Iiwic2V0VGVzdFJlc3VsdCIsImZvcm1EYXRhIiwic2V0Rm9ybURhdGEiLCJuYW1lIiwicHJvdmlkZXIiLCJtb2RlbElkIiwiYXBpS2V5IiwiYmFzZVVybCIsImRlc2NyaXB0aW9uIiwiaXNEZWZhdWx0IiwiZmV0Y2hNb2RlbHMiLCJmZXRjaFByb3ZpZGVycyIsInJlc3BvbnNlIiwiZ2V0IiwiZGF0YSIsImVycm9yIiwiY29uc29sZSIsInN0YXR1cyIsImFsZXJ0Iiwid2luZG93IiwibG9jYXRpb24iLCJocmVmIiwic3VjY2VzcyIsIkFycmF5IiwiaXNBcnJheSIsInNldERlZmF1bHRQcm92aWRlcnMiLCJpZCIsImNhcGFiaWxpdGllcyIsInRleHRHZW5lcmF0aW9uIiwiaW1hZ2VHZW5lcmF0aW9uIiwidmlkZW9BbmFseXNpcyIsInR0cyIsInByaWNpbmciLCJ3ZWJzaXRlIiwiaGFuZGxlU3VibWl0IiwiZSIsInByZXZlbnREZWZhdWx0IiwicHV0IiwiX2lkIiwicG9zdCIsImhhbmRsZUNsb3NlTW9kYWwiLCJtZXNzYWdlIiwiaGFuZGxlRGVsZXRlIiwiY29uZmlybSIsImRlbGV0ZSIsImhhbmRsZVRlc3QiLCJoYW5kbGVFZGl0IiwibW9kZWwiLCJoYW5kbGVUZXN0Q29ubmVjdGlvbiIsInRlc3RDb25maWciLCJnZXRQcm92aWRlckluZm8iLCJwcm92aWRlcklkIiwiZmluZCIsInAiLCJnZXRTdGF0dXNCYWRnZSIsInN0eWxlcyIsImFjdGl2ZSIsImluYWN0aXZlIiwiaWNvbnMiLCJjbGFzc05hbWUiLCJsYWJlbHMiLCJzcGFuIiwiZGl2IiwiaDEiLCJidXR0b24iLCJvbkNsaWNrIiwibWFwIiwicHJvdmlkZXJJbmZvIiwiaDMiLCJkaXNhYmxlZCIsImxlbmd0aCIsImgyIiwiZm9ybSIsIm9uU3VibWl0IiwibGFiZWwiLCJpbnB1dCIsInR5cGUiLCJyZXF1aXJlZCIsInZhbHVlIiwib25DaGFuZ2UiLCJ0YXJnZXQiLCJwbGFjZWhvbGRlciIsInNlbGVjdCIsIm9wdGlvbiIsImpvaW4iLCJ0ZXh0YXJlYSIsInJvd3MiLCJjaGVja2VkIiwiaHRtbEZvciJdLCJtYXBwaW5ncyI6Ijs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O0FBQUEsU0FBU0EsUUFBUSxFQUFFQyxTQUFTLFFBQVEsUUFBTztBQUMzQyxTQUFTQyxJQUFJLEVBQUVDLEtBQUssRUFBRUMsTUFBTSxFQUFFQyxRQUFRLEVBQUVDLEtBQUssRUFBRUMsQ0FBQyxFQUFFQyxXQUFXLFFBQVEsZUFBYztBQUNuRixPQUFPQyxTQUFTLGlCQUFnQjtBQW1DaEMsZUFBZSxTQUFTQzs7SUFDdEIsTUFBTSxDQUFDQyxRQUFRQyxVQUFVLEdBQUdaLFNBQW9CLEVBQUU7SUFDbEQsTUFBTSxDQUFDYSxXQUFXQyxhQUFhLEdBQUdkLFNBQXFCLEVBQUU7SUFDekQsTUFBTSxDQUFDZSxTQUFTQyxXQUFXLEdBQUdoQixTQUFTO0lBQ3ZDLE1BQU0sQ0FBQ2lCLFdBQVdDLGFBQWEsR0FBR2xCLFNBQVM7SUFDM0MsTUFBTSxDQUFDbUIsY0FBY0MsZ0JBQWdCLEdBQUdwQixTQUF5QjtJQUNqRSxNQUFNLENBQUNxQixTQUFTQyxXQUFXLEdBQUd0QixTQUF3QjtJQUN0RCxNQUFNLENBQUN1QixtQkFBbUJDLHFCQUFxQixHQUFHeEIsU0FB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

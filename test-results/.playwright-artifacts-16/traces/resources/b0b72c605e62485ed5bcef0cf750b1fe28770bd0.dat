@@ -1,0 +1,245 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/VideoUpload.tsx");import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+
+let prevRefreshReg;
+let prevRefreshSig;
+
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react-swc can't detect preamble. Something is wrong."
+    );
+  }
+
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+
+import __vite__cjsImport2_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=0295af6b"; const _jsxDEV = __vite__cjsImport2_react_jsxDevRuntime["jsxDEV"];
+var _s = $RefreshSig$();
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=0295af6b"; const useState = __vite__cjsImport3_react["useState"]; const useRef = __vite__cjsImport3_react["useRef"];
+import { videoService } from "/src/services/video.service.ts";
+export default function VideoUpload({ onSuccess, onError }) {
+    _s();
+    const [uploading, setUploading] = useState(false);
+    const [progress, setProgress] = useState(0);
+    const [dragActive, setDragActive] = useState(false);
+    const fileInputRef = useRef(null);
+    const handleFileSelect = async (file)=>{
+        // 验证文件类型
+        const allowedTypes = [
+            'video/mp4',
+            'video/quicktime',
+            'video/x-msvideo',
+            'video/x-matroska'
+        ];
+        if (!allowedTypes.includes(file.type)) {
+            onError?.(new Error('不支持的文件格式，请上传 MP4, MOV, AVI 或 MKV 格式'));
+            return;
+        }
+        // 验证文件大小 (2GB)
+        const maxSize = 2 * 1024 * 1024 * 1024;
+        if (file.size > maxSize) {
+            onError?.(new Error('文件大小超过 2GB 限制'));
+            return;
+        }
+        setUploading(true);
+        setProgress(0);
+        try {
+            const video = await videoService.uploadVideo(file, (progressData)=>{
+                setProgress(progressData.percentage);
+            });
+            setUploading(false);
+            setProgress(0);
+            onSuccess?.(video);
+        } catch (error) {
+            setUploading(false);
+            setProgress(0);
+            onError?.(error);
+        }
+    };
+    const handleFileChange = (e)=>{
+        const file = e.target.files?.[0];
+        if (file) {
+            handleFileSelect(file);
+        }
+    };
+    const handleDrag = (e)=>{
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.type === 'dragenter' || e.type === 'dragover') {
+            setDragActive(true);
+        } else if (e.type === 'dragleave') {
+            setDragActive(false);
+        }
+    };
+    const handleDrop = (e)=>{
+        e.preventDefault();
+        e.stopPropagation();
+        setDragActive(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file) {
+            handleFileSelect(file);
+        }
+    };
+    const handleClick = (e)=>{
+        if (!uploading) {
+            fileInputRef.current?.click();
+        }
+    };
+    const handleButtonClick = (e)=>{
+        e.stopPropagation();
+        handleClick(e);
+    };
+    return /*#__PURE__*/ _jsxDEV("div", {
+        children: [
+            /*#__PURE__*/ _jsxDEV("input", {
+                ref: fileInputRef,
+                type: "file",
+                accept: "video/mp4,video/quicktime,video/x-msvideo,video/x-matroska",
+                onChange: handleFileChange,
+                className: "hidden",
+                "data-testid": "video-file-input"
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                lineNumber: 89,
+                columnNumber: 7
+            }, this),
+            /*#__PURE__*/ _jsxDEV("div", {
+                onClick: handleClick,
+                onDragEnter: handleDrag,
+                onDragLeave: handleDrag,
+                onDragOver: handleDrag,
+                onDrop: handleDrop,
+                className: `border-2 border-dashed rounded-xl p-12 text-center transition-all ${dragActive ? 'border-brand-primary bg-brand-primary/10 cursor-pointer' : uploading ? 'border-border-primary bg-bg-primary cursor-not-allowed' : 'border-border-primary hover:border-brand-primary hover:bg-brand-primary/5 cursor-pointer'}`,
+                children: uploading ? /*#__PURE__*/ _jsxDEV("div", {
+                    children: [
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-5xl mb-4",
+                            children: "⏳"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 114,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-text-primary font-semibold mb-2",
+                            children: "上传中..."
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 115,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "w-full max-w-md mx-auto bg-bg-primary rounded-full h-3 mb-2",
+                            children: /*#__PURE__*/ _jsxDEV("div", {
+                                className: "bg-gradient-brand h-3 rounded-full transition-all",
+                                style: {
+                                    width: `${progress}%`
+                                }
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                                lineNumber: 117,
+                                columnNumber: 15
+                            }, this)
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 116,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-text-secondary text-sm",
+                            children: [
+                                progress,
+                                "%"
+                            ]
+                        }, void 0, true, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 122,
+                            columnNumber: 13
+                        }, this)
+                    ]
+                }, void 0, true, {
+                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                    lineNumber: 113,
+                    columnNumber: 11
+                }, this) : /*#__PURE__*/ _jsxDEV("div", {
+                    children: [
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-6xl mb-4",
+                            children: "📤"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 126,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-text-primary font-semibold text-lg mb-2",
+                            children: "点击或拖拽上传视频"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 127,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-text-secondary text-sm mb-4",
+                            children: "支持 MP4, MOV, AVI, MKV 格式，最大 2GB"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 130,
+                            columnNumber: 13
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("button", {
+                            onClick: handleButtonClick,
+                            className: "px-6 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity",
+                            "data-testid": "select-file-button",
+                            children: "选择文件"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                            lineNumber: 133,
+                            columnNumber: 13
+                        }, this)
+                    ]
+                }, void 0, true, {
+                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                    lineNumber: 125,
+                    columnNumber: 11
+                }, this)
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+                lineNumber: 98,
+                columnNumber: 7
+            }, this)
+        ]
+    }, void 0, true, {
+        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx",
+        lineNumber: 88,
+        columnNumber: 5
+    }, this);
+}
+_s(VideoUpload, "kxOEdBO8MiU1nxhURTRm+266AjU=");
+_c = VideoUpload;
+var _c;
+$RefreshReg$(_c, "VideoUpload");
+
+
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+
+
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("/Users/shamoyulvren/Documents/win/frontend/src/components/VideoUpload.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIlZpZGVvVXBsb2FkLnRzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyB1c2VTdGF0ZSwgdXNlUmVmIH0gZnJvbSAncmVhY3QnXG5pbXBvcnQgeyB2aWRlb1NlcnZpY2UgfSBmcm9tICdAL3NlcnZpY2VzL3ZpZGVvLnNlcnZpY2UnXG5cbmludGVyZmFjZSBWaWRlb1VwbG9hZFByb3BzIHtcbiAgb25TdWNjZXNzPzogKHZpZGVvOiBhbnkpID0+IHZvaWRcbiAgb25FcnJvcj86IChlcnJvcjogRXJyb3IpID0+IHZvaWRcbn1cblxuZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gVmlkZW9VcGxvYWQoeyBvblN1Y2Nlc3MsIG9uRXJyb3IgfTogVmlkZW9VcGxvYWRQcm9wcykge1xuICBjb25zdCBbdXBsb2FkaW5nLCBzZXRVcGxvYWRpbmddID0gdXNlU3RhdGUoZmFsc2UpXG4gIGNvbnN0IFtwcm9ncmVzcywgc2V0UHJvZ3Jlc3NdID0gdXNlU3RhdGUoMClcbiAgY29uc3QgW2RyYWdBY3RpdmUsIHNldERyYWdBY3RpdmVdID0gdXNlU3RhdGUoZmFsc2UpXG4gIGNvbnN0IGZpbGVJbnB1dFJlZiA9IHVzZVJlZjxIVE1MSW5wdXRFbGVtZW50PihudWxsKVxuXG4gIGNvbnN0IGhhbmRsZUZpbGVTZWxlY3QgPSBhc3luYyAoZmlsZTogRmlsZSkgPT4ge1xuICAgIC8vIOmqjOivgeaWh+S7tuexu+Wei1xuICAgIGNvbnN0IGFsbG93ZWRUeXBlcyA9IFsndmlkZW8vbXA0JywgJ3ZpZGVvL3F1aWNrdGltZScsICd2aWRlby94LW1zdmlkZW8nLCAndmlkZW8veC1tYXRyb3NrYSddXG4gICAgaWYgKCFhbGxvd2VkVHlwZXMuaW5jbHVkZXMoZmlsZS50eXBlKSkge1xuICAgICAgb25FcnJvcj8uKG5ldyBFcnJvcign5LiN5pSv5oyB55qE5paH5Lu25qC85byP77yM6K+35LiK5LygIE1QNCwgTU9WLCBBVkkg5oiWIE1LViDmoLzlvI8nKSlcbiAgICAgIHJldHVyblxuICAgIH1cblxuICAgIC8vIOmqjOivgeaWh+S7tuWkp+WwjyAoMkdCKVxuICAgIGNvbnN0IG1heFNpemUgPSAyICogMTAyNCAqIDEwMjQgKiAxMDI0XG4gICAgaWYgKGZpbGUuc2l6ZSA+IG1heFNpemUpIHtcbiAgICAgIG9uRXJyb3I/LihuZXcgRXJyb3IoJ+aWh+S7tuWkp+Wwj+i2hei/hyAyR0Ig6ZmQ5Yi2JykpXG4gICAgICByZXR1cm5cbiAgICB9XG5cbiAgICBzZXRVcGxvYWRpbmcodHJ1ZSlcbiAgICBzZXRQcm9ncmVzcygwKVxuXG4gICAgdHJ5IHtcbiAgICAgIGNvbnN0IHZpZGVvID0gYXdhaXQgdmlkZW9TZXJ2aWNlLnVwbG9hZFZpZGVvKGZpbGUsIChwcm9ncmVzc0RhdGEpID0+IHtcbiAgICAgICAgc2V0UHJvZ3Jlc3MocHJvZ3Jlc3NEYXRhLnBlcmNlbnRhZ2UpXG4gICAgICB9KVxuXG4gICAgICBzZXRVcGxvYWRpbmcoZmFsc2UpXG4gICAgICBzZXRQcm9ncmVzcygwKVxuICAgICAgb25TdWNjZXNzPy4odmlkZW8pXG4gICAgfSBjYXRjaCAoZXJyb3I6IGFueSkge1xuICAgICAgc2V0VXBsb2FkaW5nKGZhbHNlKVxuICAgICAgc2V0UHJvZ3Jlc3MoMClcbiAgICAgIG9uRXJyb3I/LihlcnJvcilcbiAgICB9XG4gIH1cblxuICBjb25zdCBoYW5kbGVGaWxlQ2hhbmdlID0gKGU6IFJlYWN0LkNoYW5nZUV2ZW50PEhUTUxJbnB1dEVsZW1lbnQ+KSA9PiB7XG4gICAgY29uc3QgZmlsZSA9IGUudGFyZ2V0LmZpbGVzPy5bMF1cbiAgICBpZiAoZmlsZSkge1xuICAgICAgaGFuZGxlRmlsZVNlbGVjdChmaWxlKVxuICAgIH1cbiAgfVxuXG4gIGNvbnN0IGhhbmRsZURyYWcgPSAoZTogUmVhY3QuRHJhZ0V2ZW50KSA9PiB7XG4gICAgZS5wcmV2ZW50RGVmYXVsdCgpXG4gICAgZS5zdG9wUHJvcGFnYXRpb24oKVxuICAgIGlmIChlLnR5cGUgPT09ICdkcmFnZW50ZXInIHx8IGUudHlwZSA9PT0gJ2RyYWdvdmVyJykge1xuICAgICAgc2V0RHJhZ0FjdGl2ZSh0cnVlKVxuICAgIH0gZWxzZSBpZiAoZS50eXBlID09PSAnZHJhZ2xlYXZlJykge1xuICAgICAgc2V0RHJhZ0FjdGl2ZShmYWxzZSlcbiAgICB9XG4gIH1cblxuICBjb25zdCBoYW5kbGVEcm9wID0gKGU6IFJlYWN0LkRyYWdFdmVudCkgPT4ge1xuICAgIGUucHJldmVudERlZmF1bHQoKVxuICAgIGUuc3RvcFByb3BhZ2F0aW9uKClcbiAgICBzZXREcmFnQWN0aXZlKGZhbHNlKVxuXG4gICAgY29uc3QgZmlsZSA9IGUuZGF0YVRyYW5zZmVyLmZpbGVzPy5bMF1cbiAgICBpZiAoZmlsZSkge1xuICAgICAgaGFuZGxlRmlsZVNlbGVjdChmaWxlKVxuICAgIH1cbiAgfVxuXG4gIGNvbnN0IGhhbmRsZUNsaWNrID0gKGU6IFJlYWN0Lk1vdXNlRXZlbnQpID0+IHtcbiAgICBpZiAoIXVwbG9hZGluZykge1xuICAgICAgZmlsZUlucHV0UmVmLmN1cnJlbnQ/LmNsaWNrKClcbiAgICB9XG4gIH1cblxuICBjb25zdCBoYW5kbGVCdXR0b25DbGljayA9IChlOiBSZWFjdC5Nb3VzZUV2ZW50KSA9PiB7XG4gICAgZS5zdG9wUHJvcGFnYXRpb24oKVxuICAgIGhhbmRsZUNsaWNrKGUpXG4gIH1cblxuICByZXR1cm4gKFxuICAgIDxkaXY+XG4gICAgICA8aW5wdXRcbiAgICAgICAgcmVmPXtmaWxlSW5wdXRSZWZ9XG4gICAgICAgIHR5cGU9XCJmaWxlXCJcbiAgICAgICAgYWNjZXB0PVwidmlkZW8vbXA0LHZpZGVvL3F1aWNrdGltZSx2aWRlby94LW1zdmlkZW8sdmlkZW8veC1tYXRyb3NrYVwiXG4gICAgICAgIG9uQ2hhbmdlPXtoYW5kbGVGaWxlQ2hhbmdlfVxuICAgICAgICBjbGFzc05hbWU9XCJoaWRkZW5cIlxuICAgICAgICBkYXRhLXRlc3RpZD1cInZpZGVvLWZpbGUtaW5wdXRcIlxuICAgICAgLz5cblxuICAgICAgPGRpdlxuICAgICAgICBvbkNsaWNrPXtoYW5kbGVDbGlja31cbiAgICAgICAgb25EcmFnRW50ZXI9e2hhbmRsZURyYWd9XG4gICAgICAgIG9uRHJhZ0xlYXZlPXtoYW5kbGVEcmFnfVxuICAgICAgICBvbkRyYWdPdmVyPXtoYW5kbGVEcmFnfVxuICAgICAgICBvbkRyb3A9e2hhbmRsZURyb3B9XG4gICAgICAgIGNsYXNzTmFtZT17YGJvcmRlci0yIGJvcmRlci1kYXNoZWQgcm91bmRlZC14bCBwLTEyIHRleHQtY2VudGVyIHRyYW5zaXRpb24tYWxsICR7XG4gICAgICAgICAgZHJhZ0FjdGl2ZVxuICAgICAgICAgICAgPyAnYm9yZGVyLWJyYW5kLXByaW1hcnkgYmctYnJhbmQtcHJpbWFyeS8xMCBjdXJzb3ItcG9pbnRlcidcbiAgICAgICAgICAgIDogdXBsb2FkaW5nXG4gICAgICAgICAgICA/ICdib3JkZXItYm9yZGVyLXByaW1hcnkgYmctYmctcHJpbWFyeSBjdXJzb3Itbm90LWFsbG93ZWQnXG4gICAgICAgICAgICA6ICdib3JkZXItYm9yZGVyLXByaW1hcnkgaG92ZXI6Ym9yZGVyLWJyYW5kLXByaW1hcnkgaG92ZXI6YmctYnJhbmQtcHJpbWFyeS81IGN1cnNvci1wb2ludGVyJ1xuICAgICAgICB9YH1cbiAgICAgID5cbiAgICAgICAge3VwbG9hZGluZyA/IChcbiAgICAgICAgICA8ZGl2PlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LTV4bCBtYi00XCI+4o+zPC9kaXY+XG4gICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRleHQtdGV4dC1wcmltYXJ5IGZvbnQtc2VtaWJvbGQgbWItMlwiPuS4iuS8oOS4rS4uLjwvZGl2PlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ3LWZ1bGwgbWF4LXctbWQgbXgtYXV0byBiZy1iZy1wcmltYXJ5IHJvdW5kZWQtZnVsbCBoLTMgbWItMlwiPlxuICAgICAgICAgICAgICA8ZGl2XG4gICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwiYmctZ3JhZGllbnQtYnJhbmQgaC0zIHJvdW5kZWQtZnVsbCB0cmFuc2l0aW9uLWFsbFwiXG4gICAgICAgICAgICAgICAgc3R5bGU9e3sgd2lkdGg6IGAke3Byb2dyZXNzfSVgIH19XG4gICAgICAgICAgICAgIC8+XG4gICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidGV4dC10ZXh0LXNlY29uZGFyeSB0ZXh0LXNtXCI+e3Byb2dyZXNzfSU8L2Rpdj5cbiAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgKSA6IChcbiAgICAgICAgICA8ZGl2PlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LTZ4bCBtYi00XCI+8J+TpDwvZGl2PlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LXRleHQtcHJpbWFyeSBmb250LXNlbWlib2xkIHRleHQtbGcgbWItMlwiPlxuICAgICAgICAgICAgICDngrnlh7vmiJbmi5bmi73kuIrkvKDop4bpopFcbiAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LXRleHQtc2Vjb25kYXJ5IHRleHQtc20gbWItNFwiPlxuICAgICAgICAgICAgICDmlK/mjIEgTVA0LCBNT1YsIEFWSSwgTUtWIOagvOW8j++8jOacgOWkpyAyR0JcbiAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgPGJ1dHRvbiBcbiAgICAgICAgICAgICAgb25DbGljaz17aGFuZGxlQnV0dG9uQ2xpY2t9XG4gICAgICAgICAgICAgIGNsYXNzTmFtZT1cInB4LTYgcHktMiBiZy1ncmFkaWVudC1icmFuZCB0ZXh0LXdoaXRlIHJvdW5kZWQtbGcgaG92ZXI6b3BhY2l0eS05MCB0cmFuc2l0aW9uLW9wYWNpdHlcIlxuICAgICAgICAgICAgICBkYXRhLXRlc3RpZD1cInNlbGVjdC1maWxlLWJ1dHRvblwiXG4gICAgICAgICAgICA+XG4gICAgICAgICAgICAgIOmAieaLqeaWh+S7tlxuICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgPC9kaXY+XG4gICAgICAgICl9XG4gICAgICA8L2Rpdj5cbiAgICA8L2Rpdj5cbiAgKVxufVxuIl0sIm5hbWVzIjpbInVzZVN0YXRlIiwidXNlUmVmIiwidmlkZW9TZXJ2aWNlIiwiVmlkZW9VcGxvYWQiLCJvblN1Y2Nlc3MiLCJvbkVycm9yIiwidXBsb2FkaW5nIiwic2V0VXBsb2FkaW5nIiwicHJvZ3Jlc3MiLCJzZXRQcm9ncmVzcyIsImRyYWdBY3RpdmUiLCJzZXREcmFnQWN0aXZlIiwiZmlsZUlucHV0UmVmIiwiaGFuZGxlRmlsZVNlbGVjdCIsImZpbGUiLCJhbGxvd2VkVHlwZXMiLCJpbmNsdWRlcyIsInR5cGUiLCJFcnJvciIsIm1heFNpemUiLCJzaXplIiwidmlkZW8iLCJ1cGxvYWRWaWRlbyIsInByb2dyZXNzRGF0YSIsInBlcmNlbnRhZ2UiLCJlcnJvciIsImhhbmRsZUZpbGVDaGFuZ2UiLCJlIiwidGFyZ2V0IiwiZmlsZXMiLCJoYW5kbGVEcmFnIiwicHJldmVudERlZmF1bHQiLCJzdG9wUHJvcGFnYXRpb24iLCJoYW5kbGVEcm9wIiwiZGF0YVRyYW5zZmVyIiwiaGFuZGxlQ2xpY2siLCJjdXJyZW50IiwiY2xpY2siLCJoYW5kbGVCdXR0b25DbGljayIsImRpdiIsImlucHV0IiwicmVmIiwiYWNjZXB0Iiwib25DaGFuZ2UiLCJjbGFzc05hbWUiLCJkYXRhLXRlc3RpZCIsIm9uQ2xpY2siLCJvbkRyYWdFbnRlciIsIm9uRHJhZ0xlYXZlIiwib25EcmFnT3ZlciIsIm9uRHJvcCIsInN0eWxlIiwid2lkdGgiLCJidXR0b24iXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztBQUFBLFNBQVNBLFFBQVEsRUFBRUMsTUFBTSxRQUFRLFFBQU87QUFDeEMsU0FBU0MsWUFBWSxRQUFRLDJCQUEwQjtBQU92RCxlQUFlLFNBQVNDLFlBQVksRUFBRUMsU0FBUyxFQUFFQyxPQUFPLEVBQW9COztJQUMxRSxNQUFNLENBQUNDLFdBQVdDLGFBQWEsR0FBR1AsU0FBUztJQUMzQyxNQUFNLENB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

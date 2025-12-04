@@ -1,0 +1,116 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e2]:
+  - generic [ref=e3]:
+    - generic [ref=e4]: 认证状态调试
+    - generic [ref=e5]:
+      - generic [ref=e6]: "认证状态: ✓ 已登录"
+      - generic [ref=e7]: "用户: admin"
+      - generic [ref=e8]: "邮箱: admin@videoremix.ai"
+      - generic [ref=e9]: "Token: ✓ 存在"
+      - generic [ref=e10]: "订阅: enterprise"
+  - generic [ref=e11]:
+    - banner [ref=e12]:
+      - generic [ref=e13]:
+        - heading "Video Remix AI" [level=1] [ref=e15]
+        - generic [ref=e16]:
+          - generic [ref=e17]: 🔥 企业版
+          - button "A admin" [ref=e19] [cursor=pointer]:
+            - generic [ref=e20]: A
+            - generic [ref=e21]: admin
+    - complementary [ref=e22]:
+      - navigation [ref=e23]:
+        - link "📊 仪表盘" [ref=e24] [cursor=pointer]:
+          - /url: /
+          - generic [ref=e25]: 📊
+          - generic [ref=e26]: 仪表盘
+        - link "➕ 创建任务" [ref=e27] [cursor=pointer]:
+          - /url: /create
+          - generic [ref=e28]: ➕
+          - generic [ref=e29]: 创建任务
+        - link "📋 我的任务" [ref=e30] [cursor=pointer]:
+          - /url: /tasks
+          - generic [ref=e31]: 📋
+          - generic [ref=e32]: 我的任务
+        - link "🎬 素材库" [ref=e33] [cursor=pointer]:
+          - /url: /library
+          - generic [ref=e34]: 🎬
+          - generic [ref=e35]: 素材库
+        - link "🎨 模板市场" [ref=e36] [cursor=pointer]:
+          - /url: /templates
+          - generic [ref=e37]: 🎨
+          - generic [ref=e38]: 模板市场
+        - link "🤖 AI模型" [active] [ref=e39] [cursor=pointer]:
+          - /url: /ai-models
+          - generic [ref=e40]: 🤖
+          - generic [ref=e41]: AI模型
+        - link "⚙️ 设置" [ref=e42] [cursor=pointer]:
+          - /url: /settings
+          - generic [ref=e43]: ⚙️
+          - generic [ref=e44]: 设置
+      - generic [ref=e46]:
+        - generic [ref=e47]: 本月配额
+        - generic [ref=e48]:
+          - generic [ref=e49]: 任务
+          - generic [ref=e50]: 8/999999
+    - main [ref=e52]:
+      - generic [ref=e53]:
+        - generic [ref=e54]:
+          - heading "欢迎回来，admin! 👋" [level=1] [ref=e55]
+          - paragraph [ref=e56]: 这是您的工作台，开始创建精彩的视频内容吧
+        - generic [ref=e57]:
+          - generic [ref=e58]:
+            - generic [ref=e59]:
+              - generic [ref=e60]: 本月任务数
+              - generic [ref=e61]: 📊
+            - generic [ref=e62]: 8/999999
+            - generic [ref=e63]: +0%
+          - generic [ref=e64]:
+            - generic [ref=e65]:
+              - generic [ref=e66]: 已用存储
+              - generic [ref=e67]: 💾
+            - generic [ref=e68]: 0.02/1000 GB
+            - generic [ref=e69]: +0%
+          - generic [ref=e70]:
+            - generic [ref=e71]:
+              - generic [ref=e72]: AI成本
+              - generic [ref=e73]: 💰
+            - generic [ref=e74]: ¥0.00
+            - generic [ref=e75]: +0%
+        - generic [ref=e76]:
+          - heading "快捷操作" [level=2] [ref=e77]
+          - generic [ref=e78]:
+            - link "➕ 创建任务" [ref=e79] [cursor=pointer]:
+              - /url: /create
+              - generic [ref=e80]: ➕
+              - generic [ref=e81]: 创建任务
+            - link "📤 上传素材" [ref=e82] [cursor=pointer]:
+              - /url: /library
+              - generic [ref=e83]: 📤
+              - generic [ref=e84]: 上传素材
+            - link "🎨 浏览模板" [ref=e85] [cursor=pointer]:
+              - /url: /templates
+              - generic [ref=e86]: 🎨
+              - generic [ref=e87]: 浏览模板
+        - generic [ref=e88]:
+          - generic [ref=e89]:
+            - heading "最近任务" [level=2] [ref=e90]
+            - link "查看全部 →" [ref=e91] [cursor=pointer]:
+              - /url: /tasks
+          - generic [ref=e92]:
+            - generic [ref=e93]: 🎬
+            - generic [ref=e94]: 暂无任务
+            - generic [ref=e95]: 开始创建您的第一个视频任务吧！
+            - link "创建任务" [ref=e96] [cursor=pointer]:
+              - /url: /create
+        - generic [ref=e98]:
+          - generic [ref=e99]: 💡
+          - generic [ref=e100]:
+            - heading "快速开始指南" [level=3] [ref=e101]
+            - list [ref=e102]:
+              - listitem [ref=e103]: 1. 上传您的原始视频素材到素材库
+              - listitem [ref=e104]: 2. 选择内容类型和输出比例
+              - listitem [ref=e105]: 3. 配置AI服务和处理参数
+              - listitem [ref=e106]: 4. 提交任务并等待处理完成
+```

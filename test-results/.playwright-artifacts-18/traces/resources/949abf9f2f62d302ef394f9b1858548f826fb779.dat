@@ -1,0 +1,6 @@
+import {
+  require_react
+} from "/node_modules/.vite/deps/chunk-3TFVT2CW.js?v=0295af6b";
+import "/node_modules/.vite/deps/chunk-4MBMRILA.js?v=0295af6b";
+export default require_react();
+//# sourceMappingURL=react.js.map

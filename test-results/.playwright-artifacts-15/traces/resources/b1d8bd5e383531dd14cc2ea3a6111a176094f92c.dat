@@ -1,0 +1,563 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/pages/TemplateMarket.tsx");import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+
+let prevRefreshReg;
+let prevRefreshSig;
+
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react-swc can't detect preamble. Something is wrong."
+    );
+  }
+
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+
+import __vite__cjsImport2_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=0295af6b"; const _jsxDEV = __vite__cjsImport2_react_jsxDevRuntime["jsxDEV"];
+var _s = $RefreshSig$();
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=0295af6b"; const useState = __vite__cjsImport3_react["useState"];
+import { Link } from "/node_modules/.vite/deps/react-router-dom.js?v=0295af6b";
+const MOCK_TEMPLATES = [
+    {
+        id: '1',
+        name: '游戏精彩集锦',
+        description: '自动提取游戏中的精彩时刻，适合FPS、MOBA等竞技游戏',
+        category: 'game',
+        thumbnail: '🎮',
+        rating: 4.8,
+        downloads: 1234,
+        price: 0,
+        isPremium: false,
+        tags: [
+            '游戏',
+            '竞技',
+            '集锦'
+        ]
+    },
+    {
+        id: '2',
+        name: '美食Vlog模板',
+        description: '美食视频专用模板，自动添加字幕和背景音乐',
+        category: 'vlog',
+        thumbnail: '🍔',
+        rating: 4.6,
+        downloads: 856,
+        price: 9.9,
+        isPremium: true,
+        tags: [
+            '美食',
+            'Vlog',
+            '生活'
+        ]
+    },
+    {
+        id: '3',
+        name: '旅行剪辑',
+        description: '旅行视频智能剪辑，自动配乐和转场效果',
+        category: 'travel',
+        thumbnail: '✈️',
+        rating: 4.9,
+        downloads: 2341,
+        price: 0,
+        isPremium: false,
+        tags: [
+            '旅行',
+            '风景',
+            'Vlog'
+        ]
+    },
+    {
+        id: '4',
+        name: '教程讲解',
+        description: '教程视频模板，自动添加章节标记和重点提示',
+        category: 'education',
+        thumbnail: '📚',
+        rating: 4.7,
+        downloads: 567,
+        price: 19.9,
+        isPremium: true,
+        tags: [
+            '教程',
+            '教育',
+            '知识'
+        ]
+    },
+    {
+        id: '5',
+        name: '产品展示',
+        description: '产品视频模板，专业的展示效果和转场',
+        category: 'business',
+        thumbnail: '📦',
+        rating: 4.5,
+        downloads: 432,
+        price: 29.9,
+        isPremium: true,
+        tags: [
+            '产品',
+            '商业',
+            '展示'
+        ]
+    },
+    {
+        id: '6',
+        name: '音乐MV',
+        description: '音乐视频模板，节奏感强的剪辑和特效',
+        category: 'music',
+        thumbnail: '🎵',
+        rating: 4.8,
+        downloads: 1890,
+        price: 0,
+        isPremium: false,
+        tags: [
+            '音乐',
+            'MV',
+            '艺术'
+        ]
+    }
+];
+const CATEGORIES = [
+    {
+        value: 'all',
+        label: '全部',
+        icon: '📁'
+    },
+    {
+        value: 'game',
+        label: '游戏',
+        icon: '🎮'
+    },
+    {
+        value: 'vlog',
+        label: 'Vlog',
+        icon: '📹'
+    },
+    {
+        value: 'travel',
+        label: '旅行',
+        icon: '✈️'
+    },
+    {
+        value: 'education',
+        label: '教育',
+        icon: '📚'
+    },
+    {
+        value: 'business',
+        label: '商业',
+        icon: '💼'
+    },
+    {
+        value: 'music',
+        label: '音乐',
+        icon: '🎵'
+    }
+];
+export default function TemplateMarket() {
+    _s();
+    const [selectedCategory, setSelectedCategory] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
+    const filteredTemplates = MOCK_TEMPLATES.filter((template)=>{
+        const matchesCategory = selectedCategory === 'all' || template.category === selectedCategory;
+        const matchesSearch = template.name.toLowerCase().includes(searchQuery.toLowerCase()) || template.description.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+    });
+    return /*#__PURE__*/ _jsxDEV("div", {
+        className: "max-w-7xl mx-auto",
+        children: [
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "mb-8",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("h1", {
+                        className: "text-3xl font-bold text-text-primary mb-2",
+                        children: "模板市场"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 116,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("p", {
+                        className: "text-text-secondary",
+                        children: "选择合适的模板，快速创建专业视频"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 117,
+                        columnNumber: 9
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                lineNumber: 115,
+                columnNumber: 7
+            }, this),
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "mb-6 space-y-4",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "relative",
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("input", {
+                                type: "text",
+                                placeholder: "搜索模板...",
+                                value: searchQuery,
+                                onChange: (e)=>setSearchQuery(e.target.value),
+                                className: "w-full px-4 py-3 pl-12 bg-bg-tertiary border border-border-primary rounded-xl text-text-primary placeholder-text-secondary focus:outline-none focus:border-brand-primary"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                lineNumber: 124,
+                                columnNumber: 11
+                            }, this),
+                            /*#__PURE__*/ _jsxDEV("span", {
+                                className: "absolute left-4 top-1/2 -translate-y-1/2 text-xl",
+                                children: "🔍"
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                lineNumber: 131,
+                                columnNumber: 11
+                            }, this)
+                        ]
+                    }, void 0, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 123,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "flex gap-2 overflow-x-auto pb-2",
+                        children: CATEGORIES.map((category)=>/*#__PURE__*/ _jsxDEV("button", {
+                                onClick: ()=>setSelectedCategory(category.value),
+                                className: `px-4 py-2 rounded-lg whitespace-nowrap transition-all ${selectedCategory === category.value ? 'bg-gradient-brand text-white' : 'bg-bg-tertiary text-text-secondary hover:bg-bg-primary'}`,
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("span", {
+                                        className: "mr-2",
+                                        children: category.icon
+                                    }, void 0, false, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                        lineNumber: 146,
+                                        columnNumber: 15
+                                    }, this),
+                                    category.label
+                                ]
+                            }, category.value, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                lineNumber: 137,
+                                columnNumber: 13
+                            }, this))
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 135,
+                        columnNumber: 9
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                lineNumber: 121,
+                columnNumber: 7
+            }, this),
+            filteredTemplates.length === 0 ? /*#__PURE__*/ _jsxDEV("div", {
+                className: "text-center py-16",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-6xl mb-4",
+                        children: "🔍"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 156,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-text-primary font-semibold mb-2",
+                        children: "未找到相关模板"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 157,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-text-secondary",
+                        children: "尝试其他搜索关键词或分类"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 158,
+                        columnNumber: 11
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                lineNumber: 155,
+                columnNumber: 9
+            }, this) : /*#__PURE__*/ _jsxDEV("div", {
+                className: "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6",
+                children: filteredTemplates.map((template)=>/*#__PURE__*/ _jsxDEV("div", {
+                        className: "bg-bg-tertiary border border-border-primary rounded-xl overflow-hidden hover:border-brand-primary transition-all group",
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("div", {
+                                className: "aspect-video bg-gradient-brand flex items-center justify-center text-8xl",
+                                children: template.thumbnail
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                lineNumber: 168,
+                                columnNumber: 15
+                            }, this),
+                            /*#__PURE__*/ _jsxDEV("div", {
+                                className: "p-6",
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-start justify-between mb-2",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("h3", {
+                                                className: "text-lg font-semibold text-text-primary group-hover:text-brand-primary transition-colors",
+                                                children: template.name
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 175,
+                                                columnNumber: 19
+                                            }, this),
+                                            template.isPremium && /*#__PURE__*/ _jsxDEV("span", {
+                                                className: "px-2 py-1 bg-accent-warning/20 text-accent-warning text-xs rounded",
+                                                children: "PRO"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 179,
+                                                columnNumber: 21
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                        lineNumber: 174,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("p", {
+                                        className: "text-text-secondary text-sm mb-4 line-clamp-2",
+                                        children: template.description
+                                    }, void 0, false, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                        lineNumber: 185,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex flex-wrap gap-2 mb-4",
+                                        children: template.tags.map((tag)=>/*#__PURE__*/ _jsxDEV("span", {
+                                                className: "px-2 py-1 bg-bg-primary text-text-secondary text-xs rounded",
+                                                children: tag
+                                            }, tag, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 192,
+                                                columnNumber: 21
+                                            }, this))
+                                    }, void 0, false, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                        lineNumber: 190,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-center justify-between text-sm text-text-secondary mb-4",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("div", {
+                                                className: "flex items-center space-x-4",
+                                                children: [
+                                                    /*#__PURE__*/ _jsxDEV("div", {
+                                                        className: "flex items-center",
+                                                        children: [
+                                                            /*#__PURE__*/ _jsxDEV("span", {
+                                                                className: "text-accent-warning mr-1",
+                                                                children: "⭐"
+                                                            }, void 0, false, {
+                                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                                lineNumber: 205,
+                                                                columnNumber: 23
+                                                            }, this),
+                                                            template.rating
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                        lineNumber: 204,
+                                                        columnNumber: 21
+                                                    }, this),
+                                                    /*#__PURE__*/ _jsxDEV("div", {
+                                                        className: "flex items-center",
+                                                        children: [
+                                                            /*#__PURE__*/ _jsxDEV("span", {
+                                                                className: "mr-1",
+                                                                children: "📥"
+                                                            }, void 0, false, {
+                                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                                lineNumber: 209,
+                                                                columnNumber: 23
+                                                            }, this),
+                                                            template.downloads
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                        lineNumber: 208,
+                                                        columnNumber: 21
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 203,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("div", {
+                                                className: "font-semibold text-text-primary",
+                                                children: template.price === 0 ? '免费' : `¥${template.price}`
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 213,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                        lineNumber: 202,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex gap-2",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV(Link, {
+                                                to: `/create?template=${template.id}`,
+                                                className: "flex-1 px-4 py-2 bg-gradient-brand text-white rounded-lg text-center hover:opacity-90 transition-opacity",
+                                                children: "使用模板"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 220,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("button", {
+                                                className: "px-4 py-2 border border-border-primary rounded-lg hover:border-brand-primary transition-colors",
+                                                children: "预览"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                                lineNumber: 226,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                        lineNumber: 219,
+                                        columnNumber: 17
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                lineNumber: 173,
+                                columnNumber: 15
+                            }, this)
+                        ]
+                    }, template.id, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                        lineNumber: 163,
+                        columnNumber: 13
+                    }, this))
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                lineNumber: 161,
+                columnNumber: 9
+            }, this),
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "mt-12 bg-bg-tertiary border border-border-primary rounded-xl p-6",
+                children: /*#__PURE__*/ _jsxDEV("div", {
+                    className: "flex items-start space-x-4",
+                    children: [
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            className: "text-4xl",
+                            children: "💡"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                            lineNumber: 239,
+                            columnNumber: 11
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("div", {
+                            children: [
+                                /*#__PURE__*/ _jsxDEV("h3", {
+                                    className: "text-lg font-semibold text-text-primary mb-2",
+                                    children: "自定义模板"
+                                }, void 0, false, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                    lineNumber: 241,
+                                    columnNumber: 13
+                                }, this),
+                                /*#__PURE__*/ _jsxDEV("p", {
+                                    className: "text-text-secondary mb-4",
+                                    children: "没有找到合适的模板？您可以创建自己的模板，或者联系我们定制专属模板。"
+                                }, void 0, false, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                    lineNumber: 244,
+                                    columnNumber: 13
+                                }, this),
+                                /*#__PURE__*/ _jsxDEV("div", {
+                                    className: "flex gap-3",
+                                    children: [
+                                        /*#__PURE__*/ _jsxDEV("button", {
+                                            className: "px-6 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity",
+                                            children: "创建模板"
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                            lineNumber: 248,
+                                            columnNumber: 15
+                                        }, this),
+                                        /*#__PURE__*/ _jsxDEV("button", {
+                                            className: "px-6 py-2 border border-border-primary rounded-lg hover:border-brand-primary transition-colors text-text-primary",
+                                            children: "联系客服"
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                            lineNumber: 251,
+                                            columnNumber: 15
+                                        }, this)
+                                    ]
+                                }, void 0, true, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                                    lineNumber: 247,
+                                    columnNumber: 13
+                                }, this)
+                            ]
+                        }, void 0, true, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                            lineNumber: 240,
+                            columnNumber: 11
+                        }, this)
+                    ]
+                }, void 0, true, {
+                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                    lineNumber: 238,
+                    columnNumber: 9
+                }, this)
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+                lineNumber: 237,
+                columnNumber: 7
+            }, this)
+        ]
+    }, void 0, true, {
+        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx",
+        lineNumber: 114,
+        columnNumber: 5
+    }, this);
+}
+_s(TemplateMarket, "dW5Sv3iOBv8gIVZzYeZa5dbQCEE=");
+_c = TemplateMarket;
+var _c;
+$RefreshReg$(_c, "TemplateMarket");
+
+
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+
+
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("/Users/shamoyulvren/Documents/win/frontend/src/pages/TemplateMarket.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIlRlbXBsYXRlTWFya2V0LnRzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyB1c2VTdGF0ZSB9IGZyb20gJ3JlYWN0J1xuaW1wb3J0IHsgTGluayB9IGZyb20gJ3JlYWN0LXJvdXRlci1kb20nXG5cbmludGVyZmFjZSBUZW1wbGF0ZSB7XG4gIGlkOiBzdHJpbmdcbiAgbmFtZTogc3RyaW5nXG4gIGRlc2NyaXB0aW9uOiBzdHJpbmdcbiAgY2F0ZWdvcnk6IHN0cmluZ1xuICB0aHVtYm5haWw6IHN0cmluZ1xuICByYXRpbmc6IG51bWJlclxuICBkb3dubG9hZHM6IG51bWJlclxuICBwcmljZTogbnVtYmVyXG4gIGlzUHJlbWl1bTogYm9vbGVhblxuICB0YWdzOiBzdHJpbmdbXVxufVxuXG5jb25zdCBNT0NLX1RFTVBMQVRFUzogVGVtcGxhdGVbXSA9IFtcbiAge1xuICAgIGlkOiAnMScsXG4gICAgbmFtZTogJ+a4uOaIj+eyvuW9qembhumUpicsXG4gICAgZGVzY3JpcHRpb246ICfoh6rliqjmj5Dlj5bmuLjmiI/kuK3nmoTnsr7lvanml7bliLvvvIzpgILlkIhGUFPjgIFNT0JB562J56ue5oqA5ri45oiPJyxcbiAgICBjYXRlZ29yeTogJ2dhbWUnLFxuICAgIHRodW1ibmFpbDogJ/Cfjq4nLFxuICAgIHJhdGluZzogNC44LFxuICAgIGRvd25sb2FkczogMTIzNCxcbiAgICBwcmljZTogMCxcbiAgICBpc1ByZW1pdW06IGZhbHNlLFxuICAgIHRhZ3M6IFsn5ri45oiPJywgJ+ernuaKgCcsICfpm4bplKYnXSxcbiAgfSxcbiAge1xuICAgIGlkOiAnMicsXG4gICAgbmFtZTogJ+e+jumjn1Zsb2fmqKHmnb8nLFxuICAgIGRlc2NyaXB0aW9uOiAn576O6aOf6KeG6aKR5LiT55So5qih5p2/77yM6Ieq5Yqo5re75Yqg5a2X5bmV5ZKM6IOM5pmv6Z+z5LmQJyxcbiAgICBjYXRlZ29yeTogJ3Zsb2cnLFxuICAgIHRodW1ibmFpbDogJ/CfjZQnLFxuICAgIHJhdGluZzogNC42LFxuICAgIGRvd25sb2FkczogODU2LFxuICAgIHByaWNlOiA5LjksXG4gICAgaXNQcmVtaXVtOiB0cnVlLFxuICAgIHRhZ3M6IFsn576O6aOfJywgJ1Zsb2cnLCAn55Sf5rS7J10sXG4gIH0sXG4gIHtcbiAgICBpZDogJzMnLFxuICAgIG5hbWU6ICfml4XooYzliarovpEnLFxuICAgIGRlc2NyaXB0aW9uOiAn5peF6KGM6KeG6aKR5pm66IO95Ymq6L6R77yM6Ieq5Yqo6YWN5LmQ5ZKM6L2s5Zy65pWI5p6cJyxcbiAgICBjYXRlZ29yeTogJ3RyYXZlbCcsXG4gICAgdGh1bWJuYWlsOiAn4pyI77iPJyxcbiAgICByYXRpbmc6IDQuOSxcbiAgICBkb3dubG9hZHM6IDIzNDEsXG4gICAgcHJpY2U6IDAsXG4gICAgaXNQcmVtaXVtOiBmYWxzZSxcbiAgICB0YWdzOiBbJ+aXheihjCcsICfpo47mma8nLCAnVmxvZyddLFxuICB9LFxuICB7XG4gICAgaWQ6ICc0JyxcbiAgICBuYW1lOiAn5pWZ56iL6K6y6KejJyxcbiAgICBkZXNjcmlwdGlvbjogJ+aVmeeoi+inhumikeaooeadv++8jOiHquWKqOa3u+WKoOeroOiKguagh+iusOWSjOmHjeeCueaPkOekuicsXG4gICAgY2F0ZWdvcnk6ICdlZHVjYXRpb24nLFxuICAgIHRodW1ibmFpbDogJ/Cfk5onLFxuICAgIHJhdGluZzogNC43LFxuICAgIGRvd25sb2FkczogNTY3LFxuICAgIHByaWNlOiAxOS45LFxuICAgIGlzUHJlbWl1bTogdHJ1ZSxcbiAgICB0YWdzOiBbJ+aVmeeoiycsICfmlZnogrInLCAn55+l6K+GJ10sXG4gIH0sXG4gIHtcbiAgICBpZDogJzUnLFxuICAgIG5hbWU6ICfkuqflk4HlsZXnpLonLFxuICAgIGRlc2NyaXB0aW9uOiAn5Lqn5ZOB6KeG6aKR5qih5p2/77yM5LiT5Lia55qE5bGV56S65pWI5p6c5ZKM6L2s5Zy6JyxcbiAgICBjYXRlZ29yeTogJ2J1c2luZXNzJyxcbiAgICB0aHVtYm5haWw6ICfwn5OmJyxcbiAgICByYXRpbmc6IDQuNSxcbiAgICBkb3dubG9hZHM6IDQzMixcbiAgICBwcmljZTogMjkuOSxcbiAgICBpc1ByZW1pdW06IHRydWUsXG4gICAgdGFnczogWyfkuqflk4EnLCAn5ZWG5LiaJywgJ+WxleekuiddLFxuICB9LFxuICB7XG4gICAgaWQ6ICc2JyxcbiAgICBuYW1lOiAn6Z+z5LmQTVYnLFxuICAgIGRlc2NyaXB0aW9uOiAn6Z+z5LmQ6KeG6aKR5qih5p2/77yM6IqC5aWP5oSf5by655qE5Ymq6L6R5ZKM54m55pWIJyxcbiAgICBjYXRlZ29yeTogJ211c2ljJyxcbiAgICB0aHVtYm5haWw6ICfwn461JyxcbiAgICByYXRpbmc6IDQuOCxcbiAgICBkb3dubG9hZHM6IDE4OTAsXG4gICAgcHJpY2U6IDAsXG4gICAgaXNQcmVtaXVtOiBmYWxzZSxcbiAgICB0YWdzOiBbJ+mfs+S5kCcsICdNVicsICfoibrmnK8nXSxcbiAgfSxcbl1cblxuY29uc3QgQ0FURUdPUklFUyA9IFtcbiAgeyB2YWx1ZTogJ2FsbCcsIGxhYmVsOiAn5YWo6YOoJywgaWNvbjogJ/Cfk4EnIH0sXG4gIHsgdmFsdWU6ICdnYW1lJywgbGFiZWw6ICfmuLjmiI8nLCBpY29uOiAn8J+OricgfSxcbiAgeyB2YWx1ZTogJ3Zsb2cnLCBsYWJlbDogJ1Zsb2cnLCBpY29uOiAn8J+TuScgfSxcbiAgeyB2YWx1ZTogJ3RyYXZlbCcsIGxhYmVsOiAn5peF6KGMJywgaWNvbjogJ+KciO+4jycgfSxcbiAgeyB2YWx1ZTogJ2VkdWNhdGlvbicsIGxhYmVsOiAn5pWZ6IKyJywgaWNvbjogJ/Cfk5onIH0sXG4gIHsgdmFsdWU6ICdidXNpbmVzcycsIGxhYmVsOiAn5ZWG5LiaJywgaWNvbjogJ/CfkrwnIH0sXG4gIHsgdmFsdWU6ICdtdXNpYycsIGxhYmVsOiAn6Z+z5LmQJywgaWNvbjogJ/CfjrUnIH0sXG5dXG5cbmV4cG9ydCBkZWZhdWx0IGZ1bmN0aW9uIFRlbXBsYXRlTWFya2V0KCkge1xuICBjb25zdCBbc2VsZWN0ZWRDYXRlZ29yeSwgc2V0U2VsZWN0ZWRDYXRlZ29yeV0gPSB1c2VTdGF0ZSgnYWxsJylcbiAgY29uc3QgW3NlYXJjaFF1ZXJ5LCBzZXRTZWFyY2hRdWVyeV0gPSB1c2VTdGF0ZSgnJylcblxuICBjb25zdCBmaWx0ZXJlZFRlbXBsYXRlcyA9IE1PQ0tfVEVNUExBVEVTLmZpbHRlcigodGVtcGxhdGUpID0+IHtcbiAgICBjb25zdCBtYXRjaGVzQ2F0ZWdvcnkgPSBzZWxlY3RlZENhdGVnb3J5ID09PSAnYWxsJyB8fCB0ZW1wbGF0ZS5jYXRlZ29yeSA9PT0gc2VsZWN0ZWRDYXRlZ29yeVxuICAgIGNvbnN0IG1hdGNoZXNTZWFyY2ggPSB0ZW1wbGF0ZS5uYW1lLnRvTG93ZXJDYXNlKCkuaW5jbHVkZXMoc2VhcmNoUXVlcnkudG9Mb3dlckNhc2UoKSkgfHxcbiAgICAgICAgICAgICAgICAgICAgICAgICB0ZW1wbGF0ZS5kZXNjcmlwdGlvbi50b0xvd2VyQ2FzZSgpLmluY2x1ZGVzKHNlYXJjaFF1ZXJ5LnRvTG93ZXJDYXNlKCkpXG4gICAgcmV0dXJuIG1hdGNoZXNDYXRlZ29yeSAmJiBtYXRjaGVzU2VhcmNoXG4gIH0pXG5cbiAgcmV0dXJuIChcbiAgICA8ZGl2IGNsYXNzTmFtZT1cIm1heC13LTd4bCBteC1hdXRvXCI+XG4gICAgICA8ZGl2IGNsYXNzTmFtZT1cIm1iLThcIj5cbiAgICAgICAgPGgxIGNsYXNzTmFtZT1cInRleHQtM3hsIGZvbnQtYm9sZCB0ZXh0LXRleHQtcHJpbWFyeSBtYi0yXCI+5qih5p2/5biC5Zy6PC9oMT5cbiAgICAgICAgPHAgY2xhc3NOYW1lPVwidGV4dC10ZXh0LXNlY29uZGFyeVwiPumAieaLqeWQiOmAgueahOaooeadv++8jOW/q+mAn+WIm+W7uuS4k+S4muinhumikTwvcD5cbiAgICAgIDwvZGl2PlxuXG4gICAgICB7Lyog5pCc57Si5ZKM562b6YCJICovfVxuICAgICAgPGRpdiBjbGFzc05hbWU9XCJtYi02IHNwYWNlLXktNFwiPlxuICAgICAgICB7Lyog5pCc57Si5qGGICovfVxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInJlbGF0aXZlXCI+XG4gICAgICAgICAgPGlucHV0XG4gICAgICAgICAgICB0eXBlPVwidGV4dFwiXG4gICAgICAgICAgICBwbGFjZWhvbGRlcj1cIuaQnOe0ouaooeadvy4uLlwiXG4gICAgICAgICAgICB2YWx1ZT17c2VhcmNoUXVlcnl9XG4gICAgICAgICAgICBvbkNoYW5nZT17KGUpID0+IHNldFNlYXJjaFF1ZXJ5KGUudGFyZ2V0LnZhbHVlKX1cbiAgICAgICAgICAgIGNsYXNzTmFtZT1cInctZnVsbCBweC00IHB5LTMgcGwtMTIgYmctYmctdGVydGlhcnkgYm9yZGVyIGJvcmRlci1ib3JkZXItcHJpbWFyeSByb3VuZGVkLXhsIHRleHQtdGV4dC1wcmltYXJ5IHBsYWNlaG9sZGVyLXRleHQtc2Vjb25kYXJ5IGZvY3VzOm91dGxpbmUtbm9uZSBmb2N1czpib3JkZXItYnJhbmQtcHJpbWFyeVwiXG4gICAgICAgICAgLz5cbiAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJhYnNvbHV0ZSBsZWZ0LTQgdG9wLTEvMiAtdHJhbnNsYXRlLXktMS8yIHRleHQteGxcIj7wn5SNPC9zcGFuPlxuICAgICAgICA8L2Rpdj5cblxuICAgICAgICB7Lyog5YiG57G7562b6YCJICovfVxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggZ2FwLTIgb3ZlcmZsb3cteC1hdXRvIHBiLTJcIj5cbiAgICAgICAgICB7Q0FURUdPUklFUy5tYXAoKGNhdGVnb3J5KSA9PiAoXG4gICAgICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgICAgIGtleT17Y2F0ZWdvcnkudmFsdWV9XG4gICAgICAgICAgICAgIG9uQ2xpY2s9eygpID0+IHNldFNlbGVjdGVkQ2F0ZWdvcnkoY2F0ZWdvcnkudmFsdWUpfVxuICAgICAgICAgICAgICBjbGFzc05hbWU9e2BweC00IHB5LTIgcm91bmRlZC1sZyB3aGl0ZXNwYWNlLW5vd3JhcCB0cmFuc2l0aW9uLWFsbCAke1xuICAgICAgICAgICAgICAgIHNlbGVjdGVkQ2F0ZWdvcnkgPT09IGNhdGVnb3J5LnZhbHVlXG4gICAgICAgICAgICAgICAgICA/ICdiZy1ncmFkaWVudC1icmFuZCB0ZXh0LXdoaXRlJ1xuICAgICAgICAgICAgICAgICAgOiAnYmctYmctdGVydGlhcnkgdGV4dC10ZXh0LXNlY29uZGFyeSBob3ZlcjpiZy1iZy1wcmltYXJ5J1xuICAgICAgICAgICAgICB9YH1cbiAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwibXItMlwiPntjYXRlZ29yeS5pY29ufTwvc3Bhbj5cbiAgICAgICAgICAgICAge2NhdGVnb3J5LmxhYmVsfVxuICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgKSl9XG4gICAgICAgIDwvZGl2PlxuICAgICAgPC9kaXY+XG5cbiAgICAgIHsvKiDmqKHmnb/nvZHmoLwgKi99XG4gICAgICB7ZmlsdGVyZWRUZW1wbGF0ZXMubGVuZ3RoID09PSAwID8gKFxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRleHQtY2VudGVyIHB5LTE2XCI+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LTZ4bCBtYi00XCI+8J+UjTwvZGl2PlxuICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidGV4dC10ZXh0LXByaW1hcnkgZm9udC1zZW1pYm9sZCBtYi0yXCI+5pyq5om+5Yiw55u45YWz5qih5p2/PC9kaXY+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LXRleHQtc2Vjb25kYXJ5XCI+5bCd6K+V5YW25LuW5pCc57Si5YWz6ZSu6K+N5oiW5YiG57G7PC9kaXY+XG4gICAgICAgIDwvZGl2PlxuICAgICAgKSA6IChcbiAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJncmlkIGdyaWQtY29scy0xIG1kOmdyaWQtY29scy0yIGxnOmdyaWQtY29scy0zIGdhcC02XCI+XG4gICAgICAgICAge2ZpbHRlcmVkVGVtcGxhdGVzLm1hcCgodGVtcGxhdGUpID0+IChcbiAgICAgICAgICAgIDxkaXZcbiAgICAgICAgICAgICAga2V5PXt0ZW1wbGF0ZS5pZH1cbiAgICAgICAgICAgICAgY2xhc3NOYW1lPVwiYmctYmctdGVydGlhcnkgYm9yZGVyIGJvcmRlci1ib3JkZXItcHJpbWFyeSByb3VuZGVkLXhsIG92ZXJmbG93LWhpZGRlbiBob3Zlcjpib3JkZXItYnJhbmQtcHJpbWFyeSB0cmFuc2l0aW9uLWFsbCBncm91cFwiXG4gICAgICAgICAgICA+XG4gICAgICAgICAgICAgIHsvKiDnvKnnlaXlm74gKi99XG4gICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiYXNwZWN0LXZpZGVvIGJnLWdyYWRpZW50LWJyYW5kIGZsZXggaXRlbXMtY2VudGVyIGp1c3RpZnktY2VudGVyIHRleHQtOHhsXCI+XG4gICAgICAgICAgICAgICAge3RlbXBsYXRlLnRodW1ibmFpbH1cbiAgICAgICAgICAgICAgPC9kaXY+XG5cbiAgICAgICAgICAgICAgey8qIOWGheWuuSAqL31cbiAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJwLTZcIj5cbiAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtc3RhcnQganVzdGlmeS1iZXR3ZWVuIG1iLTJcIj5cbiAgICAgICAgICAgICAgICAgIDxoMyBjbGFzc05hbWU9XCJ0ZXh0LWxnIGZvbnQtc2VtaWJvbGQgdGV4dC10ZXh0LXByaW1hcnkgZ3JvdXAtaG92ZXI6dGV4dC1icmFuZC1wcmltYXJ5IHRyYW5zaXRpb24tY29sb3JzXCI+XG4gICAgICAgICAgICAgICAgICAgIHt0ZW1wbGF0ZS5uYW1lfVxuICAgICAgICAgICAgICAgICAgPC9oMz5cbiAgICAgICAgICAgICAgICAgIHt0ZW1wbGF0ZS5pc1ByZW1pdW0gJiYgKFxuICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJweC0yIHB5LTEgYmctYWNjZW50LXdhcm5pbmcvMjAgdGV4dC1hY2NlbnQtd2FybmluZyB0ZXh0LXhzIHJvdW5kZWRcIj5cbiAgICAgICAgICAgICAgICAgICAgICBQUk9cbiAgICAgICAgICAgICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIDxwIGNsYXNzTmFtZT1cInRleHQtdGV4dC1zZWNvbmRhcnkgdGV4dC1zbSBtYi00IGxpbmUtY2xhbXAtMlwiPlxuICAgICAgICAgICAgICAgICAge3RlbXBsYXRlLmRlc2NyaXB0aW9ufVxuICAgICAgICAgICAgICAgIDwvcD5cblxuICAgICAgICAgICAgICAgIHsvKiDmoIfnrb4gKi99XG4gICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGZsZXgtd3JhcCBnYXAtMiBtYi00XCI+XG4gICAgICAgICAgICAgICAgICB7dGVtcGxhdGUudGFncy5tYXAoKHRhZykgPT4gKFxuICAgICAgICAgICAgICAgICAgICA8c3BhblxuICAgICAgICAgICAgICAgICAgICAgIGtleT17dGFnfVxuICAgICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInB4LTIgcHktMSBiZy1iZy1wcmltYXJ5IHRleHQtdGV4dC1zZWNvbmRhcnkgdGV4dC14cyByb3VuZGVkXCJcbiAgICAgICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgICAgIHt0YWd9XG4gICAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICkpfVxuICAgICAgICAgICAgICAgIDwvZGl2PlxuXG4gICAgICAgICAgICAgICAgey8qIOe7n+iuoSAqL31cbiAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtY2VudGVyIGp1c3RpZnktYmV0d2VlbiB0ZXh0LXNtIHRleHQtdGV4dC1zZWNvbmRhcnkgbWItNFwiPlxuICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBzcGFjZS14LTRcIj5cbiAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlclwiPlxuICAgICAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInRleHQtYWNjZW50LXdhcm5pbmcgbXItMVwiPuKtkDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICAgICB7dGVtcGxhdGUucmF0aW5nfVxuICAgICAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlclwiPlxuICAgICAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cIm1yLTFcIj7wn5OlPC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICAgIHt0ZW1wbGF0ZS5kb3dubG9hZHN9XG4gICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZvbnQtc2VtaWJvbGQgdGV4dC10ZXh0LXByaW1hcnlcIj5cbiAgICAgICAgICAgICAgICAgICAge3RlbXBsYXRlLnByaWNlID09PSAwID8gJ+WFjei0uScgOiBgwqUke3RlbXBsYXRlLnByaWNlfWB9XG4gICAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIHsvKiDmk43kvZzmjInpkq4gKi99XG4gICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGdhcC0yXCI+XG4gICAgICAgICAgICAgICAgICA8TGlua1xuICAgICAgICAgICAgICAgICAgICB0bz17YC9jcmVhdGU/dGVtcGxhdGU9JHt0ZW1wbGF0ZS5pZH1gfVxuICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJmbGV4LTEgcHgtNCBweS0yIGJnLWdyYWRpZW50LWJyYW5kIHRleHQtd2hpdGUgcm91bmRlZC1sZyB0ZXh0LWNlbnRlciBob3ZlcjpvcGFjaXR5LTkwIHRyYW5zaXRpb24tb3BhY2l0eVwiXG4gICAgICAgICAgICAgICAgICA+XG4gICAgICAgICAgICAgICAgICAgIOS9v+eUqOaooeadv1xuICAgICAgICAgICAgICAgICAgPC9MaW5rPlxuICAgICAgICAgICAgICAgICAgPGJ1dHRvbiBjbGFzc05hbWU9XCJweC00IHB5LTIgYm9yZGVyIGJvcmRlci1ib3JkZXItcHJpbWFyeSByb3VuZGVkLWxnIGhvdmVyOmJvcmRlci1icmFuZC1wcmltYXJ5IHRyYW5zaXRpb24tY29sb3JzXCI+XG4gICAgICAgICAgICAgICAgICAgIOmihOiniFxuICAgICAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgKSl9XG4gICAgICAgIDwvZGl2PlxuICAgICAgKX1cblxuICAgICAgey8qIOW6lemDqOaPkOekuiAqL31cbiAgICAgIDxkaXYgY2xhc3NOYW1lPVwibXQtMTIgYmctYmctdGVydGlhcnkgYm9yZGVyIGJvcmRlci1ib3JkZXItcHJpbWFyeSByb3VuZGVkLXhsIHAtNlwiPlxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggaXRlbXMtc3RhcnQgc3BhY2UteC00XCI+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LTR4bFwiPvCfkqE8L2Rpdj5cbiAgICAgICAgICA8ZGl2PlxuICAgICAgICAgICAgPGgzIGNsYXNzTmFtZT1cInRleHQtbGcgZm9udC1zZW1pYm9sZCB0ZXh0LXRleHQtcHJpbWFyeSBtYi0yXCI+XG4gICAgICAgICAgICAgIOiHquWumuS5ieaooeadv1xuICAgICAgICAgICAgPC9oMz5cbiAgICAgICAgICAgIDxwIGNsYXNzTmFtZT1cInRleHQtdGV4dC1zZWNvbmRhcnkgbWItNFwiPlxuICAgICAgICAgICAgICDmsqHmnInmib7liLDlkIjpgILnmoTmqKHmnb/vvJ/mgqjlj6/ku6XliJvlu7roh6rlt7HnmoTmqKHmnb/vvIzmiJbogIXogZTns7vmiJHku6zlrprliLbkuJPlsZ7mqKHmnb/jgIJcbiAgICAgICAgICAgIDwvcD5cbiAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBnYXAtM1wiPlxuICAgICAgICAgICAgICA8YnV0dG9uIGNsYXNzTmFtZT1cInB4LTYgcHktMiBiZy1ncmFkaWVudC1icmFuZCB0ZXh0LXdoaXRlIHJvdW5kZWQtbGcgaG92ZXI6b3BhY2l0eS05MCB0cmFuc2l0aW9uLW9wYWNpdHlcIj5cbiAgICAgICAgICAgICAgICDliJvlu7rmqKHmnb9cbiAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICAgIDxidXR0b24gY2xhc3NOYW1lPVwicHgtNiBweS0yIGJvcmRlciBib3JkZXItYm9yZGVyLXByaW1hcnkgcm91bmRlZC1sZyBob3Zlcjpib3JkZXItYnJhbmQtcHJpbWFyeSB0cmFuc2l0aW9uLWNvbG9ycyB0ZXh0LXRleHQtcHJpbWFyeVwiPlxuICAgICAgICAgICAgICAgIOiBlOezu+WuouacjVxuICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgIDwvZGl2PlxuICAgICAgICA8L2Rpdj5cbiAgICAgIDwvZGl2PlxuICAgIDwvZGl2PlxuICApXG59XG4iXSwibmFtZXMiOlsidXNlU3RhdGUiLCJMaW5rIiwiTU9DS19URU1QTEFURVMiLCJpZCIsIm5hbWUiLCJkZXNjcmlwdGlvbiIsImNhdGVnb3J5IiwidGh1bWJuYWlsIiwicmF0aW5nIiwiZG93bmxvYWRzIiwicHJpY2UiLCJpc1ByZW1pdW0iLCJ0YWdzIiwiQ0FURUdPUklFUyIsInZhbHVlIiwibGFiZWwiLCJpY29uIiwiVGVtcGxhdGVNYXJrZXQiLCJzZWxlY3RlZENhdGVnb3J5Iiwic2V0U2VsZWN0ZWRDYXRlZ29yeSIsInNlYXJjaFF1ZXJ5Iiwic2V0U2VhcmNoUXVlcnkiLCJmaWx0ZXJlZFRlbXBsYXRlcyIsImZpbHRlciIsInRlbXBsYXRlIiwibWF0Y2hlc0NhdGVnb3J5IiwibWF0Y2hlc1NlYXJjaCIsInRvTG93ZXJDYXNlIiwiaW5jbHVkZXMiLCJkaXYiLCJjbGFzc05hbWUiLCJoMSIsInAiLCJpbnB1dCIsInR5cGUiLCJwbGFjZWhvbGRlciIsIm9uQ2hhbmdlIiwiZSIsInRhcmdldCIsInNwYW4iLCJtYXAiLCJidXR0b24iLCJvbkNsaWNrIiwibGVuZ3RoIiwiaDMiLCJ0YWciLCJ0byJdLCJtYXBwaW5ncyI6Ijs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O0FBQUEsU0FBU0EsUUFBUSxRQUFRLFFBQU87QUFDaEMsU0FBU0MsSUFBSSxRQUFRLG1CQUFrQjtBQWV2QyxNQUFNQyxpQkFBNkI7SUFDakM7UUFDRUMsSUFBSTtRQUNKQyxNQUFNO1FBQ05DLGFBQWE7UUFDYkMsVUFBVTtRQUNWQyxXQUFXO1FBQ1hDLFFBQVE7UUFDUkMsV0FBVztRQUNYQyxPQUFPO1FBQ1BDLFdBQVc7UUFDWEMsTUFBTTtZQUFDO1lBQU07WUFBTTtTQUFLO0lBQzFCO0lBQ0E7UUFDRVQsSUFBSTtRQUNKQyxNQUFNO1FBQ05DLGFBQWE7UUFDYkMsVUFBVTtRQUNWQyxXQUFXO1FBQ1hDLFFBQVE7UUFDUkMsV0FBVztRQUNYQyxPQUFPO1FBQ1BDLFdBQVc7UUFDWEMsTUFBTTtZQUFDO1lBQU07WUFBUTtTQUFLO0lBQzVCO0lBQ0E7UUFDRVQsSUFBSTtRQUNKQyxNQUFNO1FBQ05DLGFBQWE7UUFDYkMsVUFBVTtRQUNWQyxXQUFXO1FBQ1hDLFFBQVE7UUFDUkMsV0FBVztRQUNYQyxPQUFPO1FBQ1BDLFdBQVc7UUFDWEMsTUFBTTtZQUFDO1lBQU07WUFBTTtTQUFPO0lBQzVCO0lBQ0E7UUFDRVQsSUFBSTtRQUNKQyxNQUFNO1FBQ05DLGFBQWE7UUFDYkMsVUFBVTtRQUNWQyxXQUFXO1FBQ1hDLFFBQVE7UUFDUkMsV0FBVztRQUNYQyxPQUFPO1FBQ1BDLFdBQVc7UUFDWEMsTUFBTTtZQUFDO1lBQU07WUFBTTtTQUFLO0lBQzFCO0lBQ0E7UUFDRVQsSUFBSTtRQUNKQyxNQUFNO1FBQ05DLGFBQWE7UUFDYkMsVUFBVTtRQUNWQyxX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

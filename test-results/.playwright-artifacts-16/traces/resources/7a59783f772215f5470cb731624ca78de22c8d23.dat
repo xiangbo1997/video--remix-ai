@@ -1,0 +1,612 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/pages/TaskList.tsx");import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+
+let prevRefreshReg;
+let prevRefreshSig;
+
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react-swc can't detect preamble. Something is wrong."
+    );
+  }
+
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+
+import __vite__cjsImport2_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=0295af6b"; const _jsxDEV = __vite__cjsImport2_react_jsxDevRuntime["jsxDEV"]; const _Fragment = __vite__cjsImport2_react_jsxDevRuntime["Fragment"];
+var _s = $RefreshSig$();
+import __vite__cjsImport3_react from "/node_modules/.vite/deps/react.js?v=0295af6b"; const useState = __vite__cjsImport3_react["useState"]; const useEffect = __vite__cjsImport3_react["useEffect"];
+import { Link } from "/node_modules/.vite/deps/react-router-dom.js?v=0295af6b";
+import { taskService } from "/src/services/task.service.ts";
+import { useSocket } from "/src/hooks/useSocket.ts";
+export default function TaskList() {
+    _s();
+    const [tasks, setTasks] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [filter, setFilter] = useState('all');
+    const { on } = useSocket();
+    useEffect(()=>{
+        loadTasks();
+    }, [
+        filter
+    ]);
+    // 监听任务更新
+    useEffect(()=>{
+        const unsubscribeProgress = on('task:progress', (data)=>{
+            setTasks((prevTasks)=>prevTasks.map((task)=>task._id === data.taskId ? {
+                        ...task,
+                        progress: data.progress
+                    } : task));
+        });
+        const unsubscribeStatus = on('task:status', (data)=>{
+            if (data.status === 'completed' || data.status === 'failed') {
+                loadTasks(); // 重新加载列表
+            } else {
+                setTasks((prevTasks)=>prevTasks.map((task)=>task._id === data.taskId ? {
+                            ...task,
+                            status: data.status
+                        } : task));
+            }
+        });
+        return ()=>{
+            unsubscribeProgress();
+            unsubscribeStatus();
+        };
+    }, [
+        on
+    ]);
+    const loadTasks = async ()=>{
+        try {
+            setLoading(true);
+            const params = filter !== 'all' ? {
+                status: filter
+            } : {};
+            const data = await taskService.getTasks(params);
+            setTasks(data.tasks);
+        } catch (error) {
+            console.error('加载任务失败:', error);
+        } finally{
+            setLoading(false);
+        }
+    };
+    const handleCancel = async (id)=>{
+        if (!confirm('确定要取消这个任务吗？')) return;
+        try {
+            await taskService.cancelTask(id);
+            loadTasks();
+        } catch (error) {
+            alert('取消失败');
+        }
+    };
+    const handleDelete = async (id)=>{
+        if (!confirm('确定要删除这个任务吗？')) return;
+        try {
+            await taskService.deleteTask(id);
+            loadTasks();
+        } catch (error) {
+            alert('删除失败');
+        }
+    };
+    const filters = [
+        {
+            value: 'all',
+            label: '全部',
+            icon: '📋'
+        },
+        {
+            value: 'pending',
+            label: '等待中',
+            icon: '⏳'
+        },
+        {
+            value: 'processing',
+            label: '处理中',
+            icon: '⚙️'
+        },
+        {
+            value: 'completed',
+            label: '已完成',
+            icon: '✅'
+        },
+        {
+            value: 'failed',
+            label: '失败',
+            icon: '❌'
+        }
+    ];
+    const getStatusColor = (status)=>{
+        switch(status){
+            case 'pending':
+                return 'text-accent-warning';
+            case 'processing':
+                return 'text-accent-info';
+            case 'completed':
+                return 'text-accent-success';
+            case 'failed':
+                return 'text-accent-error';
+            case 'cancelled':
+                return 'text-text-secondary';
+            default:
+                return 'text-text-secondary';
+        }
+    };
+    const getStatusText = (status)=>{
+        switch(status){
+            case 'pending':
+                return '等待中';
+            case 'processing':
+                return '处理中';
+            case 'completed':
+                return '已完成';
+            case 'failed':
+                return '失败';
+            case 'cancelled':
+                return '已取消';
+            default:
+                return status;
+        }
+    };
+    return /*#__PURE__*/ _jsxDEV("div", {
+        children: [
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "flex items-center justify-between mb-6",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("h1", {
+                        className: "text-3xl font-bold text-text-primary",
+                        children: "我的任务"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 124,
+                        columnNumber: 9
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV(Link, {
+                        to: "/create",
+                        className: "px-6 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity",
+                        children: "➕ 创建任务"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 125,
+                        columnNumber: 9
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                lineNumber: 123,
+                columnNumber: 7
+            }, this),
+            /*#__PURE__*/ _jsxDEV("div", {
+                className: "flex space-x-2 mb-6",
+                children: filters.map((f)=>/*#__PURE__*/ _jsxDEV("button", {
+                        onClick: ()=>setFilter(f.value),
+                        className: `px-4 py-2 rounded-lg transition-all ${filter === f.value ? 'bg-brand-primary text-white' : 'bg-bg-tertiary text-text-secondary hover:bg-bg-secondary'}`,
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("span", {
+                                className: "mr-2",
+                                children: f.icon
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                lineNumber: 145,
+                                columnNumber: 13
+                            }, this),
+                            f.label
+                        ]
+                    }, f.value, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 136,
+                        columnNumber: 11
+                    }, this))
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                lineNumber: 134,
+                columnNumber: 7
+            }, this),
+            loading ? /*#__PURE__*/ _jsxDEV("div", {
+                className: "text-center py-12",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-4xl mb-4",
+                        children: "⏳"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 154,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-text-secondary",
+                        children: "加载中..."
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 155,
+                        columnNumber: 11
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                lineNumber: 153,
+                columnNumber: 9
+            }, this) : tasks.length === 0 ? /*#__PURE__*/ _jsxDEV("div", {
+                className: "bg-bg-tertiary border border-border-primary rounded-xl p-12 text-center",
+                children: [
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-6xl mb-4",
+                        children: "📋"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 159,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-lg text-text-primary mb-2",
+                        children: "暂无任务"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 160,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV("div", {
+                        className: "text-text-secondary mb-4",
+                        children: "创建您的第一个视频处理任务"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 161,
+                        columnNumber: 11
+                    }, this),
+                    /*#__PURE__*/ _jsxDEV(Link, {
+                        to: "/create",
+                        className: "inline-block px-6 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity",
+                        children: "创建任务"
+                    }, void 0, false, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 162,
+                        columnNumber: 11
+                    }, this)
+                ]
+            }, void 0, true, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                lineNumber: 158,
+                columnNumber: 9
+            }, this) : /*#__PURE__*/ _jsxDEV("div", {
+                className: "space-y-4",
+                children: tasks.map((task)=>/*#__PURE__*/ _jsxDEV("div", {
+                        className: "bg-bg-tertiary border border-border-primary rounded-xl p-6 hover:border-brand-primary transition-all",
+                        children: [
+                            /*#__PURE__*/ _jsxDEV("div", {
+                                className: "flex items-start justify-between mb-4",
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex-1",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV(Link, {
+                                                to: `/tasks/${task._id}`,
+                                                className: "text-lg font-semibold text-text-primary hover:text-brand-primary transition-colors",
+                                                children: task.name
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 178,
+                                                columnNumber: 19
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("div", {
+                                                className: "flex items-center space-x-4 mt-2 text-sm text-text-secondary",
+                                                children: [
+                                                    /*#__PURE__*/ _jsxDEV("span", {
+                                                        children: [
+                                                            "📁 ",
+                                                            task.videoId?.originalFilename || '未知视频'
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                        lineNumber: 185,
+                                                        columnNumber: 21
+                                                    }, this),
+                                                    /*#__PURE__*/ _jsxDEV("span", {
+                                                        children: [
+                                                            "🎬 ",
+                                                            task.contentType
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                        lineNumber: 186,
+                                                        columnNumber: 21
+                                                    }, this),
+                                                    /*#__PURE__*/ _jsxDEV("span", {
+                                                        children: [
+                                                            "🤖 ",
+                                                            task.config.aiService
+                                                        ]
+                                                    }, void 0, true, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                        lineNumber: 187,
+                                                        columnNumber: 21
+                                                    }, this)
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 184,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 177,
+                                        columnNumber: 17
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-center space-x-3",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("span", {
+                                                className: `font-semibold ${getStatusColor(task.status)}`,
+                                                children: getStatusText(task.status)
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 192,
+                                                columnNumber: 19
+                                            }, this),
+                                            task.status === 'processing' || task.status === 'pending' ? /*#__PURE__*/ _jsxDEV("button", {
+                                                onClick: ()=>handleCancel(task._id),
+                                                className: "px-3 py-1 text-sm border border-border-primary rounded-lg hover:border-accent-error hover:text-accent-error transition-colors",
+                                                children: "取消"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 197,
+                                                columnNumber: 21
+                                            }, this) : null,
+                                            /*#__PURE__*/ _jsxDEV("button", {
+                                                onClick: ()=>handleDelete(task._id),
+                                                className: "px-3 py-1 text-sm border border-border-primary rounded-lg hover:border-accent-error hover:text-accent-error transition-colors",
+                                                children: "删除"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 205,
+                                                columnNumber: 19
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 191,
+                                        columnNumber: 17
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                lineNumber: 176,
+                                columnNumber: 15
+                            }, this),
+                            task.status === 'processing' && /*#__PURE__*/ _jsxDEV("div", {
+                                className: "mb-4",
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-center justify-between text-sm text-text-secondary mb-2",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("span", {
+                                                children: task.progress.stage
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 218,
+                                                columnNumber: 21
+                                            }, this),
+                                            /*#__PURE__*/ _jsxDEV("span", {
+                                                children: [
+                                                    task.progress.current,
+                                                    "%"
+                                                ]
+                                            }, void 0, true, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 219,
+                                                columnNumber: 21
+                                            }, this)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 217,
+                                        columnNumber: 19
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "w-full bg-bg-primary rounded-full h-2",
+                                        children: /*#__PURE__*/ _jsxDEV("div", {
+                                            className: "bg-gradient-brand h-2 rounded-full transition-all",
+                                            style: {
+                                                width: `${task.progress.current}%`
+                                            }
+                                        }, void 0, false, {
+                                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                            lineNumber: 222,
+                                            columnNumber: 21
+                                        }, this)
+                                    }, void 0, false, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 221,
+                                        columnNumber: 19
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                lineNumber: 216,
+                                columnNumber: 17
+                            }, this),
+                            task.status === 'completed' && task.results && task.results.length > 0 && /*#__PURE__*/ _jsxDEV("div", {
+                                className: "mb-4",
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex items-center space-x-2 mb-3",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV("span", {
+                                                className: "text-text-secondary text-sm",
+                                                children: "输出:"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 234,
+                                                columnNumber: 21
+                                            }, this),
+                                            task.results.map((result, index)=>/*#__PURE__*/ _jsxDEV("div", {
+                                                    className: "px-3 py-1 bg-bg-primary rounded-lg text-sm text-text-primary",
+                                                    children: [
+                                                        result.ratio,
+                                                        " (",
+                                                        result.fileSize ? (result.fileSize / (1024 * 1024)).toFixed(2) : '0.00',
+                                                        " MB)"
+                                                    ]
+                                                }, index, true, {
+                                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                    lineNumber: 236,
+                                                    columnNumber: 23
+                                                }, this))
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 233,
+                                        columnNumber: 19
+                                    }, this),
+                                    /*#__PURE__*/ _jsxDEV("div", {
+                                        className: "flex gap-2",
+                                        children: [
+                                            /*#__PURE__*/ _jsxDEV(Link, {
+                                                to: `/tasks/${task._id}`,
+                                                className: "px-4 py-2 border border-border-primary rounded-lg text-text-primary hover:border-brand-primary hover:text-brand-primary transition-all text-sm",
+                                                children: "查看详情"
+                                            }, void 0, false, {
+                                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                lineNumber: 245,
+                                                columnNumber: 21
+                                            }, this),
+                                            task.results[0]?.outputPath && /*#__PURE__*/ _jsxDEV(_Fragment, {
+                                                children: [
+                                                    /*#__PURE__*/ _jsxDEV("button", {
+                                                        onClick: ()=>window.open(task.results[0].outputPath, '_blank'),
+                                                        className: "px-4 py-2 border border-border-primary rounded-lg text-text-primary hover:border-brand-primary hover:text-brand-primary transition-all text-sm",
+                                                        title: "在新窗口预览视频",
+                                                        children: "预览"
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                        lineNumber: 253,
+                                                        columnNumber: 25
+                                                    }, this),
+                                                    /*#__PURE__*/ _jsxDEV("a", {
+                                                        href: task.results[0].downloadUrl || task.results[0].outputPath,
+                                                        download: true,
+                                                        className: "px-4 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity text-sm",
+                                                        title: "下载视频文件",
+                                                        children: "下载"
+                                                    }, void 0, false, {
+                                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                                        lineNumber: 260,
+                                                        columnNumber: 25
+                                                    }, this)
+                                                ]
+                                            }, void 0, true)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 244,
+                                        columnNumber: 19
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                lineNumber: 232,
+                                columnNumber: 17
+                            }, this),
+                            task.status === 'failed' && task.error && /*#__PURE__*/ _jsxDEV("div", {
+                                className: "bg-accent-error/10 border border-accent-error/20 rounded-lg p-3",
+                                children: /*#__PURE__*/ _jsxDEV("div", {
+                                    className: "text-accent-error text-sm",
+                                    children: task.error.message
+                                }, void 0, false, {
+                                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                    lineNumber: 277,
+                                    columnNumber: 19
+                                }, this)
+                            }, void 0, false, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                lineNumber: 276,
+                                columnNumber: 17
+                            }, this),
+                            /*#__PURE__*/ _jsxDEV("div", {
+                                className: "flex items-center justify-between mt-4 pt-4 border-t border-border-primary text-xs text-text-secondary",
+                                children: [
+                                    /*#__PURE__*/ _jsxDEV("span", {
+                                        children: [
+                                            "创建于 ",
+                                            new Date(task.createdAt).toLocaleString()
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 283,
+                                        columnNumber: 17
+                                    }, this),
+                                    task.cost.processingTime > 0 && /*#__PURE__*/ _jsxDEV("span", {
+                                        children: [
+                                            "处理时间: ",
+                                            task.cost.processingTime,
+                                            "s"
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 285,
+                                        columnNumber: 19
+                                    }, this),
+                                    task.cost.aiCost > 0 && /*#__PURE__*/ _jsxDEV("span", {
+                                        children: [
+                                            "AI成本: ¥",
+                                            task.cost.aiCost.toFixed(2)
+                                        ]
+                                    }, void 0, true, {
+                                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                        lineNumber: 288,
+                                        columnNumber: 19
+                                    }, this)
+                                ]
+                            }, void 0, true, {
+                                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                                lineNumber: 282,
+                                columnNumber: 15
+                            }, this)
+                        ]
+                    }, task._id, true, {
+                        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                        lineNumber: 172,
+                        columnNumber: 13
+                    }, this))
+            }, void 0, false, {
+                fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+                lineNumber: 170,
+                columnNumber: 9
+            }, this)
+        ]
+    }, void 0, true, {
+        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx",
+        lineNumber: 122,
+        columnNumber: 5
+    }, this);
+}
+_s(TaskList, "0+W/oQR7i2B7ngRVoeCYmENDxhk=", false, function() {
+    return [
+        useSocket
+    ];
+});
+_c = TaskList;
+var _c;
+$RefreshReg$(_c, "TaskList");
+
+
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+
+
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("/Users/shamoyulvren/Documents/win/frontend/src/pages/TaskList.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIlRhc2tMaXN0LnRzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyB1c2VTdGF0ZSwgdXNlRWZmZWN0IH0gZnJvbSAncmVhY3QnXG5pbXBvcnQgeyBMaW5rIH0gZnJvbSAncmVhY3Qtcm91dGVyLWRvbSdcbmltcG9ydCB7IHRhc2tTZXJ2aWNlLCBUYXNrIH0gZnJvbSAnQC9zZXJ2aWNlcy90YXNrLnNlcnZpY2UnXG5pbXBvcnQgeyB1c2VTb2NrZXQgfSBmcm9tICdAL2hvb2tzL3VzZVNvY2tldCdcblxuZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gVGFza0xpc3QoKSB7XG4gIGNvbnN0IFt0YXNrcywgc2V0VGFza3NdID0gdXNlU3RhdGU8VGFza1tdPihbXSlcbiAgY29uc3QgW2xvYWRpbmcsIHNldExvYWRpbmddID0gdXNlU3RhdGUodHJ1ZSlcbiAgY29uc3QgW2ZpbHRlciwgc2V0RmlsdGVyXSA9IHVzZVN0YXRlKCdhbGwnKVxuICBjb25zdCB7IG9uIH0gPSB1c2VTb2NrZXQoKVxuXG4gIHVzZUVmZmVjdCgoKSA9PiB7XG4gICAgbG9hZFRhc2tzKClcbiAgfSwgW2ZpbHRlcl0pXG5cbiAgLy8g55uR5ZCs5Lu75Yqh5pu05pawXG4gIHVzZUVmZmVjdCgoKSA9PiB7XG4gICAgY29uc3QgdW5zdWJzY3JpYmVQcm9ncmVzcyA9IG9uKCd0YXNrOnByb2dyZXNzJywgKGRhdGE6IGFueSkgPT4ge1xuICAgICAgc2V0VGFza3MoKHByZXZUYXNrcykgPT5cbiAgICAgICAgcHJldlRhc2tzLm1hcCgodGFzaykgPT5cbiAgICAgICAgICB0YXNrLl9pZCA9PT0gZGF0YS50YXNrSWQgPyB7IC4uLnRhc2ssIHByb2dyZXNzOiBkYXRhLnByb2dyZXNzIH0gOiB0YXNrXG4gICAgICAgIClcbiAgICAgIClcbiAgICB9KVxuXG4gICAgY29uc3QgdW5zdWJzY3JpYmVTdGF0dXMgPSBvbigndGFzazpzdGF0dXMnLCAoZGF0YTogYW55KSA9PiB7XG4gICAgICBpZiAoZGF0YS5zdGF0dXMgPT09ICdjb21wbGV0ZWQnIHx8IGRhdGEuc3RhdHVzID09PSAnZmFpbGVkJykge1xuICAgICAgICBsb2FkVGFza3MoKSAvLyDph43mlrDliqDovb3liJfooahcbiAgICAgIH0gZWxzZSB7XG4gICAgICAgIHNldFRhc2tzKChwcmV2VGFza3MpID0+XG4gICAgICAgICAgcHJldlRhc2tzLm1hcCgodGFzaykgPT5cbiAgICAgICAgICAgIHRhc2suX2lkID09PSBkYXRhLnRhc2tJZCA/IHsgLi4udGFzaywgc3RhdHVzOiBkYXRhLnN0YXR1cyB9IDogdGFza1xuICAgICAgICAgIClcbiAgICAgICAgKVxuICAgICAgfVxuICAgIH0pXG5cbiAgICByZXR1cm4gKCkgPT4ge1xuICAgICAgdW5zdWJzY3JpYmVQcm9ncmVzcygpXG4gICAgICB1bnN1YnNjcmliZVN0YXR1cygpXG4gICAgfVxuICB9LCBbb25dKVxuXG4gIGNvbnN0IGxvYWRUYXNrcyA9IGFzeW5jICgpID0+IHtcbiAgICB0cnkge1xuICAgICAgc2V0TG9hZGluZyh0cnVlKVxuICAgICAgY29uc3QgcGFyYW1zID0gZmlsdGVyICE9PSAnYWxsJyA/IHsgc3RhdHVzOiBmaWx0ZXIgfSA6IHt9XG4gICAgICBjb25zdCBkYXRhID0gYXdhaXQgdGFza1NlcnZpY2UuZ2V0VGFza3MocGFyYW1zKVxuICAgICAgc2V0VGFza3MoZGF0YS50YXNrcylcbiAgICB9IGNhdGNoIChlcnJvcikge1xuICAgICAgY29uc29sZS5lcnJvcign5Yqg6L295Lu75Yqh5aSx6LSlOicsIGVycm9yKVxuICAgIH0gZmluYWxseSB7XG4gICAgICBzZXRMb2FkaW5nKGZhbHNlKVxuICAgIH1cbiAgfVxuXG4gIGNvbnN0IGhhbmRsZUNhbmNlbCA9IGFzeW5jIChpZDogc3RyaW5nKSA9PiB7XG4gICAgaWYgKCFjb25maXJtKCfnoa7lrpropoHlj5bmtojov5nkuKrku7vliqHlkJfvvJ8nKSkgcmV0dXJuXG5cbiAgICB0cnkge1xuICAgICAgYXdhaXQgdGFza1NlcnZpY2UuY2FuY2VsVGFzayhpZClcbiAgICAgIGxvYWRUYXNrcygpXG4gICAgfSBjYXRjaCAoZXJyb3IpIHtcbiAgICAgIGFsZXJ0KCflj5bmtojlpLHotKUnKVxuICAgIH1cbiAgfVxuXG4gIGNvbnN0IGhhbmRsZURlbGV0ZSA9IGFzeW5jIChpZDogc3RyaW5nKSA9PiB7XG4gICAgaWYgKCFjb25maXJtKCfnoa7lrpropoHliKDpmaTov5nkuKrku7vliqHlkJfvvJ8nKSkgcmV0dXJuXG5cbiAgICB0cnkge1xuICAgICAgYXdhaXQgdGFza1NlcnZpY2UuZGVsZXRlVGFzayhpZClcbiAgICAgIGxvYWRUYXNrcygpXG4gICAgfSBjYXRjaCAoZXJyb3IpIHtcbiAgICAgIGFsZXJ0KCfliKDpmaTlpLHotKUnKVxuICAgIH1cbiAgfVxuXG4gIGNvbnN0IGZpbHRlcnMgPSBbXG4gICAgeyB2YWx1ZTogJ2FsbCcsIGxhYmVsOiAn5YWo6YOoJywgaWNvbjogJ/Cfk4snIH0sXG4gICAgeyB2YWx1ZTogJ3BlbmRpbmcnLCBsYWJlbDogJ+etieW+heS4rScsIGljb246ICfij7MnIH0sXG4gICAgeyB2YWx1ZTogJ3Byb2Nlc3NpbmcnLCBsYWJlbDogJ+WkhOeQhuS4rScsIGljb246ICfimpnvuI8nIH0sXG4gICAgeyB2YWx1ZTogJ2NvbXBsZXRlZCcsIGxhYmVsOiAn5bey5a6M5oiQJywgaWNvbjogJ+KchScgfSxcbiAgICB7IHZhbHVlOiAnZmFpbGVkJywgbGFiZWw6ICflpLHotKUnLCBpY29uOiAn4p2MJyB9LFxuICBdXG5cbiAgY29uc3QgZ2V0U3RhdHVzQ29sb3IgPSAoc3RhdHVzOiBzdHJpbmcpID0+IHtcbiAgICBzd2l0Y2ggKHN0YXR1cykge1xuICAgICAgY2FzZSAncGVuZGluZyc6XG4gICAgICAgIHJldHVybiAndGV4dC1hY2NlbnQtd2FybmluZydcbiAgICAgIGNhc2UgJ3Byb2Nlc3NpbmcnOlxuICAgICAgICByZXR1cm4gJ3RleHQtYWNjZW50LWluZm8nXG4gICAgICBjYXNlICdjb21wbGV0ZWQnOlxuICAgICAgICByZXR1cm4gJ3RleHQtYWNjZW50LXN1Y2Nlc3MnXG4gICAgICBjYXNlICdmYWlsZWQnOlxuICAgICAgICByZXR1cm4gJ3RleHQtYWNjZW50LWVycm9yJ1xuICAgICAgY2FzZSAnY2FuY2VsbGVkJzpcbiAgICAgICAgcmV0dXJuICd0ZXh0LXRleHQtc2Vjb25kYXJ5J1xuICAgICAgZGVmYXVsdDpcbiAgICAgICAgcmV0dXJuICd0ZXh0LXRleHQtc2Vjb25kYXJ5J1xuICAgIH1cbiAgfVxuXG4gIGNvbnN0IGdldFN0YXR1c1RleHQgPSAoc3RhdHVzOiBzdHJpbmcpID0+IHtcbiAgICBzd2l0Y2ggKHN0YXR1cykge1xuICAgICAgY2FzZSAncGVuZGluZyc6XG4gICAgICAgIHJldHVybiAn562J5b6F5LitJ1xuICAgICAgY2FzZSAncHJvY2Vzc2luZyc6XG4gICAgICAgIHJldHVybiAn5aSE55CG5LitJ1xuICAgICAgY2FzZSAnY29tcGxldGVkJzpcbiAgICAgICAgcmV0dXJuICflt7LlrozmiJAnXG4gICAgICBjYXNlICdmYWlsZWQnOlxuICAgICAgICByZXR1cm4gJ+Wksei0pSdcbiAgICAgIGNhc2UgJ2NhbmNlbGxlZCc6XG4gICAgICAgIHJldHVybiAn5bey5Y+W5raIJ1xuICAgICAgZGVmYXVsdDpcbiAgICAgICAgcmV0dXJuIHN0YXR1c1xuICAgIH1cbiAgfVxuXG4gIHJldHVybiAoXG4gICAgPGRpdj5cbiAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIganVzdGlmeS1iZXR3ZWVuIG1iLTZcIj5cbiAgICAgICAgPGgxIGNsYXNzTmFtZT1cInRleHQtM3hsIGZvbnQtYm9sZCB0ZXh0LXRleHQtcHJpbWFyeVwiPuaIkeeahOS7u+WKoTwvaDE+XG4gICAgICAgIDxMaW5rXG4gICAgICAgICAgdG89XCIvY3JlYXRlXCJcbiAgICAgICAgICBjbGFzc05hbWU9XCJweC02IHB5LTIgYmctZ3JhZGllbnQtYnJhbmQgdGV4dC13aGl0ZSByb3VuZGVkLWxnIGhvdmVyOm9wYWNpdHktOTAgdHJhbnNpdGlvbi1vcGFjaXR5XCJcbiAgICAgICAgPlxuICAgICAgICAgIOKelSDliJvlu7rku7vliqFcbiAgICAgICAgPC9MaW5rPlxuICAgICAgPC9kaXY+XG5cbiAgICAgIHsvKiDnrZvpgInlmaggKi99XG4gICAgICA8ZGl2IGNsYXNzTmFtZT1cImZsZXggc3BhY2UteC0yIG1iLTZcIj5cbiAgICAgICAge2ZpbHRlcnMubWFwKChmKSA9PiAoXG4gICAgICAgICAgPGJ1dHRvblxuICAgICAgICAgICAga2V5PXtmLnZhbHVlfVxuICAgICAgICAgICAgb25DbGljaz17KCkgPT4gc2V0RmlsdGVyKGYudmFsdWUpfVxuICAgICAgICAgICAgY2xhc3NOYW1lPXtgcHgtNCBweS0yIHJvdW5kZWQtbGcgdHJhbnNpdGlvbi1hbGwgJHtcbiAgICAgICAgICAgICAgZmlsdGVyID09PSBmLnZhbHVlXG4gICAgICAgICAgICAgICAgPyAnYmctYnJhbmQtcHJpbWFyeSB0ZXh0LXdoaXRlJ1xuICAgICAgICAgICAgICAgIDogJ2JnLWJnLXRlcnRpYXJ5IHRleHQtdGV4dC1zZWNvbmRhcnkgaG92ZXI6YmctYmctc2Vjb25kYXJ5J1xuICAgICAgICAgICAgfWB9XG4gICAgICAgICAgPlxuICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwibXItMlwiPntmLmljb259PC9zcGFuPlxuICAgICAgICAgICAge2YubGFiZWx9XG4gICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICkpfVxuICAgICAgPC9kaXY+XG5cbiAgICAgIHsvKiDku7vliqHliJfooaggKi99XG4gICAgICB7bG9hZGluZyA/IChcbiAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LWNlbnRlciBweS0xMlwiPlxuICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidGV4dC00eGwgbWItNFwiPuKPszwvZGl2PlxuICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidGV4dC10ZXh0LXNlY29uZGFyeVwiPuWKoOi9veS4rS4uLjwvZGl2PlxuICAgICAgICA8L2Rpdj5cbiAgICAgICkgOiB0YXNrcy5sZW5ndGggPT09IDAgPyAoXG4gICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiYmctYmctdGVydGlhcnkgYm9yZGVyIGJvcmRlci1ib3JkZXItcHJpbWFyeSByb3VuZGVkLXhsIHAtMTIgdGV4dC1jZW50ZXJcIj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRleHQtNnhsIG1iLTRcIj7wn5OLPC9kaXY+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LWxnIHRleHQtdGV4dC1wcmltYXJ5IG1iLTJcIj7mmoLml6Dku7vliqE8L2Rpdj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRleHQtdGV4dC1zZWNvbmRhcnkgbWItNFwiPuWIm+W7uuaCqOeahOesrOS4gOS4quinhumikeWkhOeQhuS7u+WKoTwvZGl2PlxuICAgICAgICAgIDxMaW5rXG4gICAgICAgICAgICB0bz1cIi9jcmVhdGVcIlxuICAgICAgICAgICAgY2xhc3NOYW1lPVwiaW5saW5lLWJsb2NrIHB4LTYgcHktMiBiZy1ncmFkaWVudC1icmFuZCB0ZXh0LXdoaXRlIHJvdW5kZWQtbGcgaG92ZXI6b3BhY2l0eS05MCB0cmFuc2l0aW9uLW9wYWNpdHlcIlxuICAgICAgICAgID5cbiAgICAgICAgICAgIOWIm+W7uuS7u+WKoVxuICAgICAgICAgIDwvTGluaz5cbiAgICAgICAgPC9kaXY+XG4gICAgICApIDogKFxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInNwYWNlLXktNFwiPlxuICAgICAgICAgIHt0YXNrcy5tYXAoKHRhc2spID0+IChcbiAgICAgICAgICAgIDxkaXZcbiAgICAgICAgICAgICAga2V5PXt0YXNrLl9pZH1cbiAgICAgICAgICAgICAgY2xhc3NOYW1lPVwiYmctYmctdGVydGlhcnkgYm9yZGVyIGJvcmRlci1ib3JkZXItcHJpbWFyeSByb3VuZGVkLXhsIHAtNiBob3Zlcjpib3JkZXItYnJhbmQtcHJpbWFyeSB0cmFuc2l0aW9uLWFsbFwiXG4gICAgICAgICAgICA+XG4gICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1zdGFydCBqdXN0aWZ5LWJldHdlZW4gbWItNFwiPlxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleC0xXCI+XG4gICAgICAgICAgICAgICAgICA8TGlua1xuICAgICAgICAgICAgICAgICAgICB0bz17YC90YXNrcy8ke3Rhc2suX2lkfWB9XG4gICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInRleHQtbGcgZm9udC1zZW1pYm9sZCB0ZXh0LXRleHQtcHJpbWFyeSBob3Zlcjp0ZXh0LWJyYW5kLXByaW1hcnkgdHJhbnNpdGlvbi1jb2xvcnNcIlxuICAgICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgICB7dGFzay5uYW1lfVxuICAgICAgICAgICAgICAgICAgPC9MaW5rPlxuICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBzcGFjZS14LTQgbXQtMiB0ZXh0LXNtIHRleHQtdGV4dC1zZWNvbmRhcnlcIj5cbiAgICAgICAgICAgICAgICAgICAgPHNwYW4+8J+TgSB7dGFzay52aWRlb0lkPy5vcmlnaW5hbEZpbGVuYW1lIHx8ICfmnKrnn6Xop4bpopEnfTwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICAgPHNwYW4+8J+OrCB7dGFzay5jb250ZW50VHlwZX08L3NwYW4+XG4gICAgICAgICAgICAgICAgICAgIDxzcGFuPvCfpJYge3Rhc2suY29uZmlnLmFpU2VydmljZX08L3NwYW4+XG4gICAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cblxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiZmxleCBpdGVtcy1jZW50ZXIgc3BhY2UteC0zXCI+XG4gICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9e2Bmb250LXNlbWlib2xkICR7Z2V0U3RhdHVzQ29sb3IodGFzay5zdGF0dXMpfWB9PlxuICAgICAgICAgICAgICAgICAgICB7Z2V0U3RhdHVzVGV4dCh0YXNrLnN0YXR1cyl9XG4gICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgICBcbiAgICAgICAgICAgICAgICAgIHt0YXNrLnN0YXR1cyA9PT0gJ3Byb2Nlc3NpbmcnIHx8IHRhc2suc3RhdHVzID09PSAncGVuZGluZycgPyAoXG4gICAgICAgICAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgICAgICAgICBvbkNsaWNrPXsoKSA9PiBoYW5kbGVDYW5jZWwodGFzay5faWQpfVxuICAgICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInB4LTMgcHktMSB0ZXh0LXNtIGJvcmRlciBib3JkZXItYm9yZGVyLXByaW1hcnkgcm91bmRlZC1sZyBob3Zlcjpib3JkZXItYWNjZW50LWVycm9yIGhvdmVyOnRleHQtYWNjZW50LWVycm9yIHRyYW5zaXRpb24tY29sb3JzXCJcbiAgICAgICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgICAgIOWPlua2iFxuICAgICAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICAgICkgOiBudWxsfVxuICAgICAgICAgICAgICAgICAgXG4gICAgICAgICAgICAgICAgICA8YnV0dG9uXG4gICAgICAgICAgICAgICAgICAgIG9uQ2xpY2s9eygpID0+IGhhbmRsZURlbGV0ZSh0YXNrLl9pZCl9XG4gICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInB4LTMgcHktMSB0ZXh0LXNtIGJvcmRlciBib3JkZXItYm9yZGVyLXByaW1hcnkgcm91bmRlZC1sZyBob3Zlcjpib3JkZXItYWNjZW50LWVycm9yIGhvdmVyOnRleHQtYWNjZW50LWVycm9yIHRyYW5zaXRpb24tY29sb3JzXCJcbiAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAg5Yig6ZmkXG4gICAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgPC9kaXY+XG5cbiAgICAgICAgICAgICAgey8qIOi/m+W6puadoSAqL31cbiAgICAgICAgICAgICAge3Rhc2suc3RhdHVzID09PSAncHJvY2Vzc2luZycgJiYgKFxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwibWItNFwiPlxuICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWJldHdlZW4gdGV4dC1zbSB0ZXh0LXRleHQtc2Vjb25kYXJ5IG1iLTJcIj5cbiAgICAgICAgICAgICAgICAgICAgPHNwYW4+e3Rhc2sucHJvZ3Jlc3Muc3RhZ2V9PC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICA8c3Bhbj57dGFzay5wcm9ncmVzcy5jdXJyZW50fSU8L3NwYW4+XG4gICAgICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidy1mdWxsIGJnLWJnLXByaW1hcnkgcm91bmRlZC1mdWxsIGgtMlwiPlxuICAgICAgICAgICAgICAgICAgICA8ZGl2XG4gICAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwiYmctZ3JhZGllbnQtYnJhbmQgaC0yIHJvdW5kZWQtZnVsbCB0cmFuc2l0aW9uLWFsbFwiXG4gICAgICAgICAgICAgICAgICAgICAgc3R5bGU9e3sgd2lkdGg6IGAke3Rhc2sucHJvZ3Jlc3MuY3VycmVudH0lYCB9fVxuICAgICAgICAgICAgICAgICAgICAvPlxuICAgICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgICl9XG5cbiAgICAgICAgICAgICAgey8qIOe7k+aenCAqL31cbiAgICAgICAgICAgICAge3Rhc2suc3RhdHVzID09PSAnY29tcGxldGVkJyAmJiB0YXNrLnJlc3VsdHMgJiYgdGFzay5yZXN1bHRzLmxlbmd0aCA+IDAgJiYgKFxuICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwibWItNFwiPlxuICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBzcGFjZS14LTIgbWItM1wiPlxuICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJ0ZXh0LXRleHQtc2Vjb25kYXJ5IHRleHQtc21cIj7ovpPlh7o6PC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICB7dGFzay5yZXN1bHRzLm1hcCgocmVzdWx0LCBpbmRleCkgPT4gKFxuICAgICAgICAgICAgICAgICAgICAgIDxkaXZcbiAgICAgICAgICAgICAgICAgICAgICAgIGtleT17aW5kZXh9XG4gICAgICAgICAgICAgICAgICAgICAgICBjbGFzc05hbWU9XCJweC0zIHB5LTEgYmctYmctcHJpbWFyeSByb3VuZGVkLWxnIHRleHQtc20gdGV4dC10ZXh0LXByaW1hcnlcIlxuICAgICAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgICAgIHtyZXN1bHQucmF0aW99ICh7cmVzdWx0LmZpbGVTaXplID8gKHJlc3VsdC5maWxlU2l6ZSAvICgxMDI0ICogMTAyNCkpLnRvRml4ZWQoMikgOiAnMC4wMCd9IE1CKVxuICAgICAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgICApKX1cbiAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGdhcC0yXCI+XG4gICAgICAgICAgICAgICAgICAgIDxMaW5rXG4gICAgICAgICAgICAgICAgICAgICAgdG89e2AvdGFza3MvJHt0YXNrLl9pZH1gfVxuICAgICAgICAgICAgICAgICAgICAgIGNsYXNzTmFtZT1cInB4LTQgcHktMiBib3JkZXIgYm9yZGVyLWJvcmRlci1wcmltYXJ5IHJvdW5kZWQtbGcgdGV4dC10ZXh0LXByaW1hcnkgaG92ZXI6Ym9yZGVyLWJyYW5kLXByaW1hcnkgaG92ZXI6dGV4dC1icmFuZC1wcmltYXJ5IHRyYW5zaXRpb24tYWxsIHRleHQtc21cIlxuICAgICAgICAgICAgICAgICAgICA+XG4gICAgICAgICAgICAgICAgICAgICAg5p+l55yL6K+m5oOFXG4gICAgICAgICAgICAgICAgICAgIDwvTGluaz5cbiAgICAgICAgICAgICAgICAgICAge3Rhc2sucmVzdWx0c1swXT8ub3V0cHV0UGF0aCAmJiAoXG4gICAgICAgICAgICAgICAgICAgICAgPD5cbiAgICAgICAgICAgICAgICAgICAgICAgIDxidXR0b25cbiAgICAgICAgICAgICAgICAgICAgICAgICAgb25DbGljaz17KCkgPT4gd2luZG93Lm9wZW4odGFzay5yZXN1bHRzWzBdLm91dHB1dFBhdGgsICdfYmxhbmsnKX1cbiAgICAgICAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwicHgtNCBweS0yIGJvcmRlciBib3JkZXItYm9yZGVyLXByaW1hcnkgcm91bmRlZC1sZyB0ZXh0LXRleHQtcHJpbWFyeSBob3Zlcjpib3JkZXItYnJhbmQtcHJpbWFyeSBob3Zlcjp0ZXh0LWJyYW5kLXByaW1hcnkgdHJhbnNpdGlvbi1hbGwgdGV4dC1zbVwiXG4gICAgICAgICAgICAgICAgICAgICAgICAgIHRpdGxlPVwi5Zyo5paw56qX5Y+j6aKE6KeI6KeG6aKRXCJcbiAgICAgICAgICAgICAgICAgICAgICAgID5cbiAgICAgICAgICAgICAgICAgICAgICAgICAg6aKE6KeIXG4gICAgICAgICAgICAgICAgICAgICAgICA8L2J1dHRvbj5cbiAgICAgICAgICAgICAgICAgICAgICAgIDxhXG4gICAgICAgICAgICAgICAgICAgICAgICAgIGhyZWY9e3Rhc2sucmVzdWx0c1swXS5kb3dubG9hZFVybCB8fCB0YXNrLnJlc3VsdHNbMF0ub3V0cHV0UGF0aH1cbiAgICAgICAgICAgICAgICAgICAgICAgICAgZG93bmxvYWRcbiAgICAgICAgICAgICAgICAgICAgICAgICAgY2xhc3NOYW1lPVwicHgtNCBweS0yIGJnLWdyYWRpZW50LWJyYW5kIHRleHQtd2hpdGUgcm91bmRlZC1sZyBob3ZlcjpvcGFjaXR5LTkwIHRyYW5zaXRpb24tb3BhY2l0eSB0ZXh0LXNtXCJcbiAgICAgICAgICAgICAgICAgICAgICAgICAgdGl0bGU9XCLkuIvovb3op4bpopHmlofku7ZcIlxuICAgICAgICAgICAgICAgICAgICAgICAgPlxuICAgICAgICAgICAgICAgICAgICAgICAgICDkuIvovb1cbiAgICAgICAgICAgICAgICAgICAgICAgIDwvYT5cbiAgICAgICAgICAgICAgICAgICAgICA8Lz5cbiAgICAgICAgICAgICAgICAgICAgKX1cbiAgICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgICApfVxuXG4gICAgICAgICAgICAgIHsvKiDplJnor6/kv6Hmga8gKi99XG4gICAgICAgICAgICAgIHt0YXNrLnN0YXR1cyA9PT0gJ2ZhaWxlZCcgJiYgdGFzay5lcnJvciAmJiAoXG4gICAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJiZy1hY2NlbnQtZXJyb3IvMTAgYm9yZGVyIGJvcmRlci1hY2NlbnQtZXJyb3IvMjAgcm91bmRlZC1sZyBwLTNcIj5cbiAgICAgICAgICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwidGV4dC1hY2NlbnQtZXJyb3IgdGV4dC1zbVwiPnt0YXNrLmVycm9yLm1lc3NhZ2V9PC9kaXY+XG4gICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgICl9XG5cbiAgICAgICAgICAgICAgey8qIOWFg+S/oeaBryAqL31cbiAgICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJmbGV4IGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWJldHdlZW4gbXQtNCBwdC00IGJvcmRlci10IGJvcmRlci1ib3JkZXItcHJpbWFyeSB0ZXh0LXhzIHRleHQtdGV4dC1zZWNvbmRhcnlcIj5cbiAgICAgICAgICAgICAgICA8c3Bhbj7liJvlu7rkuo4ge25ldyBEYXRlKHRhc2suY3JlYXRlZEF0KS50b0xvY2FsZVN0cmluZygpfTwvc3Bhbj5cbiAgICAgICAgICAgICAgICB7dGFzay5jb3N0LnByb2Nlc3NpbmdUaW1lID4gMCAmJiAoXG4gICAgICAgICAgICAgICAgICA8c3Bhbj7lpITnkIbml7bpl7Q6IHt0YXNrLmNvc3QucHJvY2Vzc2luZ1RpbWV9czwvc3Bhbj5cbiAgICAgICAgICAgICAgICApfVxuICAgICAgICAgICAgICAgIHt0YXNrLmNvc3QuYWlDb3N0ID4gMCAmJiAoXG4gICAgICAgICAgICAgICAgICA8c3Bhbj5BSeaIkOacrDogwqV7dGFzay5jb3N0LmFpQ29zdC50b0ZpeGVkKDIpfTwvc3Bhbj5cbiAgICAgICAgICAgICAgICApfVxuICAgICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICkpfVxuICAgICAgICA8L2Rpdj5cbiAgICAgICl9XG4gICAgPC9kaXY+XG4gIClcbn1cbiJdLCJuYW1lcyI6WyJ1c2VTdGF0ZSIsInVzZUVmZmVjdCIsIkxpbmsiLCJ0YXNrU2VydmljZSIsInVzZVNvY2tldCIsIlRhc2tMaXN0IiwidGFza3MiLCJzZXRUYXNrcyIsImxvYWRpbmciLCJzZXRMb2FkaW5nIiwiZmlsdGVyIiwic2V0RmlsdGVyIiwib24iLCJsb2FkVGFza3MiLCJ1bnN1YnNjcmliZVByb2dyZXNzIiwiZGF0YSIsInByZXZUYXNrcyIsIm1hcCIsInRhc2siLCJfaWQiLCJ0YXNrSWQiLCJwcm9ncmVzcyIsInVuc3Vic2NyaWJlU3RhdHVzIiwic3RhdHVzIiwicGFyYW1zIiwiZ2V0VGFza3MiLCJlcnJvciIsImNvbnNvbGUiLCJoYW5kbGVDYW5jZWwiLCJpZCIsImNvbmZpcm0iLCJjYW5jZWxUYXNrIiwiYWxlcnQiLCJoYW5kbGVEZWxldGUiLCJkZWxldGVUYXNrIiwiZmlsdGVycyIsInZhbHVlIiwibGFiZWwiLCJpY29uIiwiZ2V0U3RhdHVzQ29sb3IiLCJnZXRTdGF0dXNUZXh0IiwiZGl2IiwiY2xhc3NOYW1lIiwiaDEiLCJ0byIsImYiLCJidXR0b24iLCJvbkNsaWNrIiwic3BhbiIsImxlbmd0aCIsIm5hbWUiLCJ2aWRlb0lkIiwib3JpZ2luYWxGaWxlbmFtZSIsImNvbnRlbnRUeXBlIiwiY29uZmlnIiwiYWlTZXJ2aWNlIiwic3RhZ2UiLCJjdXJyZW50Iiwic3R5bGUiLCJ3aWR0aCIsInJlc3VsdHMiLCJyZXN1bHQiLCJpbmRleCIsInJhdGlvIiwiZmlsZVNpemUiLCJ0b0ZpeGVkIiwib3V0cHV0UGF0aCIsIndpbmRvdyIsIm9wZW4iLCJ0aXRsZSIsImEiLCJocmVmIiwiZG93bmxvYWRVcmwiLCJkb3dubG9hZCIsIm1lc3NhZ2UiLCJEYXRlIiwiY3JlYXRlZEF0IiwidG9Mb2NhbGVTdHJpbmciLCJjb3N0IiwicHJvY2Vzc2luZ1RpbWUiLCJhaUNvc3QiXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7OztBQUFBLFNBQVNBLFFBQVEsRUFBRUMsU0FBUyxRQUFRLFFBQU87QUFDM0MsU0FBU0MsSUFBSSxRQUFRLG1CQUFrQjtBQUN2QyxTQUFTQyxXQUFXLFFBQWMsMEJBQXlCO0FBQzNELFNBQVNDLFNBQVMsUUFBUSxvQkFBbUI7QUFFN0MsZUFBZSxTQUFTQzs7SUFDdEIsTUFBTSxDQUFDQyxPQUFPQyxTQUFTLEdBQUdQLFNBQWlCLEVBQUU7SUFDN0MsTUFBTSxDQUFDUSxTQUFTQyxXQUFXLEdBQUdULFNBQVM7SUFDdkMsTUFBTSxDQUFDVSxRQUFRQyxVQUFVLEdBQUdYLFNBQVM7SUFDckMsTUFBTSxFQUFFWSxFQUFFLEVBQUUsR0FBR1I7SUFFZkgsVUFBVTtRQUNSWTtJQUNGLEdBQUc7UUFBQ0g7S0FBTztJQUVYLFNBQVM7SUFDVFQsVUFBVTtRQUNSLE1BQU1hLHNCQUFzQkYsR0FBRyxpQkFBaUIsQ0FBQ0c7WUFDL0NSLFNBQVMsQ0FBQ1MsWUFDUkEsVUFBVUMsR0FBRyxDQUFDLENBQUNDLE9BQ2JBLEtBQUtDLEdBQUcsS0FBS0osS0FBS0ssTUFBTSxHQUFHO3dCQUFFLEdBQUdGLElBQUk7d0JBQUVHLFVBQVVOLEtBQUtNLFFBQVE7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

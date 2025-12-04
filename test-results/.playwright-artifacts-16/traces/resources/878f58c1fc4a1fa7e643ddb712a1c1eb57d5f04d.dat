@@ -1,0 +1,92 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/layouts/AuthLayout.tsx");import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+
+let prevRefreshReg;
+let prevRefreshSig;
+
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react-swc can't detect preamble. Something is wrong."
+    );
+  }
+
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+
+import __vite__cjsImport2_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=0295af6b"; const _jsxDEV = __vite__cjsImport2_react_jsxDevRuntime["jsxDEV"];
+import { Outlet } from "/node_modules/.vite/deps/react-router-dom.js?v=0295af6b";
+export default function AuthLayout() {
+    return /*#__PURE__*/ _jsxDEV("div", {
+        className: "min-h-screen bg-bg-primary flex items-center justify-center",
+        children: /*#__PURE__*/ _jsxDEV("div", {
+            className: "w-full max-w-md",
+            children: [
+                /*#__PURE__*/ _jsxDEV("div", {
+                    className: "text-center mb-8",
+                    children: [
+                        /*#__PURE__*/ _jsxDEV("h1", {
+                            className: "text-3xl font-bold text-gradient mb-2",
+                            children: "Video Remix AI"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx",
+                            lineNumber: 8,
+                            columnNumber: 11
+                        }, this),
+                        /*#__PURE__*/ _jsxDEV("p", {
+                            className: "text-text-secondary",
+                            children: "智能视频二次剪辑工具"
+                        }, void 0, false, {
+                            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx",
+                            lineNumber: 9,
+                            columnNumber: 11
+                        }, this)
+                    ]
+                }, void 0, true, {
+                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx",
+                    lineNumber: 7,
+                    columnNumber: 9
+                }, this),
+                /*#__PURE__*/ _jsxDEV(Outlet, {}, void 0, false, {
+                    fileName: "/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx",
+                    lineNumber: 12,
+                    columnNumber: 9
+                }, this)
+            ]
+        }, void 0, true, {
+            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx",
+            lineNumber: 6,
+            columnNumber: 7
+        }, this)
+    }, void 0, false, {
+        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx",
+        lineNumber: 5,
+        columnNumber: 5
+    }, this);
+}
+_c = AuthLayout;
+var _c;
+$RefreshReg$(_c, "AuthLayout");
+
+
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+
+
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("/Users/shamoyulvren/Documents/win/frontend/src/layouts/AuthLayout.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIkF1dGhMYXlvdXQudHN4Il0sInNvdXJjZXNDb250ZW50IjpbImltcG9ydCB7IE91dGxldCB9IGZyb20gJ3JlYWN0LXJvdXRlci1kb20nXG5cbmV4cG9ydCBkZWZhdWx0IGZ1bmN0aW9uIEF1dGhMYXlvdXQoKSB7XG4gIHJldHVybiAoXG4gICAgPGRpdiBjbGFzc05hbWU9XCJtaW4taC1zY3JlZW4gYmctYmctcHJpbWFyeSBmbGV4IGl0ZW1zLWNlbnRlciBqdXN0aWZ5LWNlbnRlclwiPlxuICAgICAgPGRpdiBjbGFzc05hbWU9XCJ3LWZ1bGwgbWF4LXctbWRcIj5cbiAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJ0ZXh0LWNlbnRlciBtYi04XCI+XG4gICAgICAgICAgPGgxIGNsYXNzTmFtZT1cInRleHQtM3hsIGZvbnQtYm9sZCB0ZXh0LWdyYWRpZW50IG1iLTJcIj5WaWRlbyBSZW1peCBBSTwvaDE+XG4gICAgICAgICAgPHAgY2xhc3NOYW1lPVwidGV4dC10ZXh0LXNlY29uZGFyeVwiPuaZuuiDveinhumikeS6jOasoeWJqui+keW3peWFtzwvcD5cbiAgICAgICAgPC9kaXY+XG4gICAgICAgIFxuICAgICAgICA8T3V0bGV0IC8+XG4gICAgICA8L2Rpdj5cbiAgICA8L2Rpdj5cbiAgKVxufVxuIl0sIm5hbWVzIjpbIk91dGxldCIsIkF1dGhMYXlvdXQiLCJkaXYiLCJjbGFzc05hbWUiLCJoMSIsInAiXSwibWFwcGluZ3MiOiI7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O0FBQUEsU0FBU0EsTUFBTSxRQUFRLG1CQUFrQjtBQUV6QyxlQUFlLFNBQVNDO0lBQ3RCLHFCQUNFLFFBQUNDO1FBQUlDLFdBQVU7a0JBQ2IsY0FBQSxRQUFDRDtZQUFJQyxXQUFVOzs4QkFDYixRQUFDRDtvQkFBSUMsV0FBVTs7c0NBQ2IsUUFBQ0M7NEJBQUdELFdBQVU7c0NBQXdDOzs7Ozs7c0NBQ3RELFFBQUNFOzRCQUFFRixXQUFVO3NDQUFzQjs7Ozs7Ozs7Ozs7OzhCQUdyQyxRQUFDSDs7Ozs7Ozs7Ozs7Ozs7OztBQUlUO0tBYndCQyJ9

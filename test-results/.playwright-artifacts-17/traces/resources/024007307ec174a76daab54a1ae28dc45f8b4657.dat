@@ -1,0 +1,70 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/ProtectedRoute.tsx");import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
+
+let prevRefreshReg;
+let prevRefreshSig;
+
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react-swc can't detect preamble. Something is wrong."
+    );
+  }
+
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("/Users/shamoyulvren/Documents/win/frontend/src/components/ProtectedRoute.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+
+import __vite__cjsImport2_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=0295af6b"; const _jsxDEV = __vite__cjsImport2_react_jsxDevRuntime["jsxDEV"];
+var _s = $RefreshSig$();
+import { Navigate, Outlet } from "/node_modules/.vite/deps/react-router-dom.js?v=0295af6b";
+import { useAuthStore } from "/src/stores/authStore.ts";
+export default function ProtectedRoute() {
+    _s();
+    const { isAuthenticated } = useAuthStore();
+    if (!isAuthenticated) {
+        return /*#__PURE__*/ _jsxDEV(Navigate, {
+            to: "/login",
+            replace: true
+        }, void 0, false, {
+            fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/ProtectedRoute.tsx",
+            lineNumber: 8,
+            columnNumber: 12
+        }, this);
+    }
+    return /*#__PURE__*/ _jsxDEV(Outlet, {}, void 0, false, {
+        fileName: "/Users/shamoyulvren/Documents/win/frontend/src/components/ProtectedRoute.tsx",
+        lineNumber: 11,
+        columnNumber: 10
+    }, this);
+}
+_s(ProtectedRoute, "3lj5uG6xHIV1uLZ3pMJuafwGAeQ=", false, function() {
+    return [
+        useAuthStore
+    ];
+});
+_c = ProtectedRoute;
+var _c;
+$RefreshReg$(_c, "ProtectedRoute");
+
+
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+
+
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("/Users/shamoyulvren/Documents/win/frontend/src/components/ProtectedRoute.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("/Users/shamoyulvren/Documents/win/frontend/src/components/ProtectedRoute.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIlByb3RlY3RlZFJvdXRlLnRzeCJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyBOYXZpZ2F0ZSwgT3V0bGV0IH0gZnJvbSAncmVhY3Qtcm91dGVyLWRvbSdcbmltcG9ydCB7IHVzZUF1dGhTdG9yZSB9IGZyb20gJ0Avc3RvcmVzL2F1dGhTdG9yZSdcblxuZXhwb3J0IGRlZmF1bHQgZnVuY3Rpb24gUHJvdGVjdGVkUm91dGUoKSB7XG4gIGNvbnN0IHsgaXNBdXRoZW50aWNhdGVkIH0gPSB1c2VBdXRoU3RvcmUoKVxuXG4gIGlmICghaXNBdXRoZW50aWNhdGVkKSB7XG4gICAgcmV0dXJuIDxOYXZpZ2F0ZSB0bz1cIi9sb2dpblwiIHJlcGxhY2UgLz5cbiAgfVxuXG4gIHJldHVybiA8T3V0bGV0IC8+XG59XG4iXSwibmFtZXMiOlsiTmF2aWdhdGUiLCJPdXRsZXQiLCJ1c2VBdXRoU3RvcmUiLCJQcm90ZWN0ZWRSb3V0ZSIsImlzQXV0aGVudGljYXRlZCIsInRvIiwicmVwbGFjZSJdLCJtYXBwaW5ncyI6Ijs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7O0FBQUEsU0FBU0EsUUFBUSxFQUFFQyxNQUFNLFFBQVEsbUJBQWtCO0FBQ25ELFNBQVNDLFlBQVksUUFBUSxxQkFBb0I7QUFFakQsZUFBZSxTQUFTQzs7SUFDdEIsTUFBTSxFQUFFQyxlQUFlLEVBQUUsR0FBR0Y7SUFFNUIsSUFBSSxDQUFDRSxpQkFBaUI7UUFDcEIscUJBQU8sUUFBQ0o7WUFBU0ssSUFBRztZQUFTQyxPQUFPOzs7Ozs7SUFDdEM7SUFFQSxxQkFBTyxRQUFDTDs7Ozs7QUFDVjtHQVJ3QkU7O1FBQ01EOzs7S0FETkMifQ==

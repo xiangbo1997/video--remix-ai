@@ -1,0 +1,30 @@
+import { create } from "/node_modules/.vite/deps/zustand.js?v=0295af6b";
+import { persist } from "/node_modules/.vite/deps/zustand_middleware.js?v=0295af6b";
+export const useAuthStore = create()(persist((set)=>({
+        user: null,
+        token: null,
+        refreshToken: null,
+        isAuthenticated: false,
+        setAuth: (user, token, refreshToken)=>set({
+                user,
+                token,
+                refreshToken,
+                isAuthenticated: true
+            }),
+        updateUser: (userData)=>set((state)=>({
+                    user: state.user ? {
+                        ...state.user,
+                        ...userData
+                    } : null
+                })),
+        logout: ()=>set({
+                user: null,
+                token: null,
+                refreshToken: null,
+                isAuthenticated: false
+            })
+    }), {
+    name: 'auth-storage'
+}));
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbImF1dGhTdG9yZS50cyJdLCJzb3VyY2VzQ29udGVudCI6WyJpbXBvcnQgeyBjcmVhdGUgfSBmcm9tICd6dXN0YW5kJ1xuaW1wb3J0IHsgcGVyc2lzdCB9IGZyb20gJ3p1c3RhbmQvbWlkZGxld2FyZSdcblxuaW50ZXJmYWNlIFVzZXIge1xuICBpZDogc3RyaW5nXG4gIHVzZXJuYW1lOiBzdHJpbmdcbiAgZW1haWw6IHN0cmluZ1xuICBhdmF0YXI/OiBzdHJpbmdcbiAgc3Vic2NyaXB0aW9uOiB7XG4gICAgcGxhbjogc3RyaW5nXG4gICAgc3RhdHVzOiBzdHJpbmdcbiAgfVxuICBxdW90YToge1xuICAgIG1vbnRobHlUYXNrczogbnVtYmVyXG4gICAgdXNlZFRhc2tzOiBudW1iZXJcbiAgICBzdG9yYWdlR2I6IG51bWJlclxuICAgIHVzZWRTdG9yYWdlR2I6IG51bWJlclxuICB9XG59XG5cbmludGVyZmFjZSBBdXRoU3RhdGUge1xuICB1c2VyOiBVc2VyIHwgbnVsbFxuICB0b2tlbjogc3RyaW5nIHwgbnVsbFxuICByZWZyZXNoVG9rZW46IHN0cmluZyB8IG51bGxcbiAgaXNBdXRoZW50aWNhdGVkOiBib29sZWFuXG4gIHNldEF1dGg6ICh1c2VyOiBVc2VyLCB0b2tlbjogc3RyaW5nLCByZWZyZXNoVG9rZW46IHN0cmluZykgPT4gdm9pZFxuICB1cGRhdGVVc2VyOiAodXNlcjogUGFydGlhbDxVc2VyPikgPT4gdm9pZFxuICBsb2dvdXQ6ICgpID0+IHZvaWRcbn1cblxuZXhwb3J0IGNvbnN0IHVzZUF1dGhTdG9yZSA9IGNyZWF0ZTxBdXRoU3RhdGU+KCkoXG4gIHBlcnNpc3QoXG4gICAgKHNldCkgPT4gKHtcbiAgICAgIHVzZXI6IG51bGwsXG4gICAgICB0b2tlbjogbnVsbCxcbiAgICAgIHJlZnJlc2hUb2tlbjogbnVsbCxcbiAgICAgIGlzQXV0aGVudGljYXRlZDogZmFsc2UsXG5cbiAgICAgIHNldEF1dGg6ICh1c2VyLCB0b2tlbiwgcmVmcmVzaFRva2VuKSA9PlxuICAgICAgICBzZXQoe1xuICAgICAgICAgIHVzZXIsXG4gICAgICAgICAgdG9rZW4sXG4gICAgICAgICAgcmVmcmVzaFRva2VuLFxuICAgICAgICAgIGlzQXV0aGVudGljYXRlZDogdHJ1ZSxcbiAgICAgICAgfSksXG5cbiAgICAgIHVwZGF0ZVVzZXI6ICh1c2VyRGF0YSkgPT5cbiAgICAgICAgc2V0KChzdGF0ZSkgPT4gKHtcbiAgICAgICAgICB1c2VyOiBzdGF0ZS51c2VyID8geyAuLi5zdGF0ZS51c2VyLCAuLi51c2VyRGF0YSB9IDogbnVsbCxcbiAgICAgICAgfSkpLFxuXG4gICAgICBsb2dvdXQ6ICgpID0+XG4gICAgICAgIHNldCh7XG4gICAgICAgICAgdXNlcjogbnVsbCxcbiAgICAgICAgICB0b2tlbjogbnVsbCxcbiAgICAgICAgICByZWZyZXNoVG9rZW46IG51bGwsXG4gICAgICAgICAgaXNBdXRoZW50aWNhdGVkOiBmYWxzZSxcbiAgICAgICAgfSksXG4gICAgfSksXG4gICAge1xuICAgICAgbmFtZTogJ2F1dGgtc3RvcmFnZScsXG4gICAgfVxuICApXG4pXG4iXSwibmFtZXMiOlsiY3JlYXRlIiwicGVyc2lzdCIsInVzZUF1dGhTdG9yZSIsInNldCIsInVzZXIiLCJ0b2tlbiIsInJlZnJlc2hUb2tlbiIsImlzQXV0aGVudGljYXRlZCIsInNldEF1dGgiLCJ1cGRhdGVVc2VyIiwidXNlckRhdGEiLCJzdGF0ZSIsImxvZ291dCIsIm5hbWUiXSwibWFwcGluZ3MiOiJBQUFBLFNBQVNBLE1BQU0sUUFBUSxVQUFTO0FBQ2hDLFNBQVNDLE9BQU8sUUFBUSxxQkFBb0I7QUE2QjVDLE9BQU8sTUFBTUMsZUFBZUYsU0FDMUJDLFFBQ0UsQ0FBQ0UsTUFBUyxDQUFBO1FBQ1JDLE1BQU07UUFDTkMsT0FBTztRQUNQQyxjQUFjO1FBQ2RDLGlCQUFpQjtRQUVqQkMsU0FBUyxDQUFDSixNQUFNQyxPQUFPQyxlQUNyQkgsSUFBSTtnQkFDRkM7Z0JBQ0FDO2dCQUNBQztnQkFDQUMsaUJBQWlCO1lBQ25CO1FBRUZFLFlBQVksQ0FBQ0MsV0FDWFAsSUFBSSxDQUFDUSxRQUFXLENBQUE7b0JBQ2RQLE1BQU1PLE1BQU1QLElBQUksR0FBRzt3QkFBRSxHQUFHTyxNQUFNUCxJQUFJO3dCQUFFLEdBQUdNLFFBQVE7b0JBQUMsSUFBSTtnQkFDdEQsQ0FBQTtRQUVGRSxRQUFRLElBQ05ULElBQUk7Z0JBQ0ZDLE1BQU07Z0JBQ05DLE9BQU87Z0JBQ1BDLGNBQWM7Z0JBQ2RDLGlCQUFpQjtZQUNuQjtJQUNKLENBQUEsR0FDQTtJQUNFTSxNQUFNO0FBQ1IsSUFFSCJ9
