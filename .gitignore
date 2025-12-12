@@ -68,3 +68,14 @@ processed/
 # OS
 Thumbs.db
 .DS_Store
+
+# Claude Code
+.claude/
+
+# Development
+.dev-pids
+*.pid
+.playwright-mcp/
+
+# Output files
+backend/outputs/
