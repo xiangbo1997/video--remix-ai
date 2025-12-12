@@ -28,6 +28,7 @@ import musicRoutes from './routes/music.routes'
 import subscriptionRoutes from './routes/subscription.routes'
 import analyticsRoutes from './routes/analytics.routes'
 import aiModelRoutes from './routes/ai-model.routes'
+import costRoutes from './routes/cost.routes'
 
 // Load environment variables
 dotenv.config()
@@ -117,6 +118,7 @@ app.use('/api/v1/music', musicRoutes)
 app.use('/api/v1/subscriptions', subscriptionRoutes)
 app.use('/api/v1/analytics', analyticsRoutes)
 app.use('/api/v1/ai-models', aiModelRoutes)
+app.use('/api/v1/costs', costRoutes)
 
 // Error handlers
 app.use(notFoundHandler)
