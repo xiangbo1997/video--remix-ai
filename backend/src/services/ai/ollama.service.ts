@@ -1,5 +1,6 @@
 import axios from 'axios'
-import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig } from './ai-service.interface'
+import fs from 'fs/promises'
+import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig, FrameAnalysisResult } from './ai-service.interface'
 import { logger } from '../../utils/logger'
 
 /**
@@ -20,12 +21,43 @@ export class OllamaService implements IAIService {
 
   async isAvailable(): Promise<boolean> {
     try {
-      const response = await axios.get(`${this.baseUrl}/api/tags`, { timeout: 3000 })
+      const response = await axios.get(`${this.baseUrl}/api/tags`, { timeout: 5000 })
       return response.status === 200
-    } catch (error) {
-      logger.warn('Ollama service not available')
-      return false
+    } catch (error: any) {
+      logger.warn('Ollama service not available:', error.message || error)
+      throw this.parseOllamaError(error)
     }
+  }
+
+  /**
+   * 解析 Ollama 错误，返回用户友好的错误信息
+   */
+  private parseOllamaError(error: any): Error {
+    const message = error.message || ''
+    const code = error.code || error.cause?.code || ''
+
+    // 检查连接被拒绝（Ollama 未启动）
+    if (code === 'ECONNREFUSED' || message.includes('ECONNREFUSED')) {
+      return new Error(`无法连接到 Ollama 服务 (${this.baseUrl})，请确保 Ollama 已启动`)
+    }
+
+    // 检查超时
+    if (code === 'ETIMEDOUT' || code === 'ECONNABORTED' || message.includes('timeout')) {
+      return new Error('Ollama 服务连接超时，请检查服务是否正常运行')
+    }
+
+    // 检查地址无效
+    if (code === 'ENOTFOUND' || message.includes('ENOTFOUND')) {
+      return new Error(`Ollama 服务地址无效: ${this.baseUrl}`)
+    }
+
+    // 检查网络错误
+    if (code === 'ENETUNREACH' || message.includes('network')) {
+      return new Error('网络不可达，请检查网络连接')
+    }
+
+    // 返回更详细的默认错误
+    return new Error(`无法连接到 Ollama 服务 (${this.baseUrl})，请确保 Ollama 已启动并运行`)
   }
 
   async analyzeVideo(
@@ -96,6 +128,148 @@ export class OllamaService implements IAIService {
   ): Promise<TTSResult> {
     // Ollama不支持TTS，返回错误
     throw new Error('Ollama does not support TTS. Please use OpenAI TTS or Edge TTS.')
+  }
+
+  /**
+   * 分析视频帧（使用Ollama的llava等多模态模型）
+   * 支持llava, bakllava, moondream等视觉模型
+   */
+  async analyzeFrames(
+    frames: Array<{ timestamp: number; path?: string; base64?: string }>,
+    context?: { contentType?: string; videoDuration?: number }
+  ): Promise<FrameAnalysisResult[]> {
+    if (frames.length === 0) {
+      return []
+    }
+
+    logger.info(`Analyzing ${frames.length} frames with Ollama (model: ${this.model})`)
+
+    const results: FrameAnalysisResult[] = []
+
+    // Ollama处理单帧效率较高，逐帧分析
+    for (const frame of frames) {
+      try {
+        const result = await this.analyzeSingleFrame(frame, context)
+        results.push(result)
+      } catch (error: any) {
+        logger.warn(`Failed to analyze frame at ${frame.timestamp}s:`, error.message)
+        results.push(this.getDefaultFrameResult(frame.timestamp))
+      }
+    }
+
+    return results
+  }
+
+  /**
+   * 分析单个帧
+   */
+  private async analyzeSingleFrame(
+    frame: { timestamp: number; path?: string; base64?: string },
+    context?: { contentType?: string; videoDuration?: number }
+  ): Promise<FrameAnalysisResult> {
+    let imageBase64: string
+
+    if (frame.base64) {
+      imageBase64 = frame.base64
+    } else if (frame.path) {
+      const fileBuffer = await fs.readFile(frame.path)
+      imageBase64 = fileBuffer.toString('base64')
+    } else {
+      return this.getDefaultFrameResult(frame.timestamp)
+    }
+
+    const contentTypeHint = context?.contentType
+      ? `这是一个${this.getContentTypeLabel(context.contentType)}。`
+      : ''
+
+    const prompt = `${contentTypeHint}分析这个视频帧，返回JSON格式：
+{
+  "description": "内容描述",
+  "objects": ["物体1", "物体2"],
+  "actions": ["动作描述"],
+  "emotion": "氛围（如紧张、欢乐、平静）",
+  "highlightScore": 精彩程度0-1,
+  "tags": ["标签"]
+}
+只返回JSON，不要其他文字。`
+
+    try {
+      // 使用Ollama的多模态API
+      const response = await axios.post(`${this.baseUrl}/api/generate`, {
+        model: this.model,
+        prompt,
+        images: [imageBase64],
+        stream: false,
+        options: {
+          temperature: 0.3
+        }
+      }, { timeout: 30000 })
+
+      const text = response.data.response || ''
+
+      // 尝试解析JSON
+      try {
+        const jsonMatch = text.match(/\{[\s\S]*\}/)
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0])
+          return {
+            timestamp: frame.timestamp,
+            description: parsed.description || '内容分析',
+            objects: parsed.objects || [],
+            actions: parsed.actions || [],
+            emotion: parsed.emotion || '未知',
+            highlightScore: Math.min(1, Math.max(0, parsed.highlightScore || 0.5)),
+            tags: parsed.tags || []
+          }
+        }
+      } catch (parseError) {
+        // JSON解析失败，返回基于文本的简化结果
+        logger.warn('Failed to parse Ollama JSON response, using text fallback')
+      }
+
+      // 返回基于文本描述的结果
+      return {
+        timestamp: frame.timestamp,
+        description: text.slice(0, 200) || '视频内容',
+        objects: [],
+        actions: [],
+        emotion: '未知',
+        highlightScore: 0.5,
+        tags: []
+      }
+    } catch (error: any) {
+      logger.error(`Ollama frame analysis error:`, error.message)
+      return this.getDefaultFrameResult(frame.timestamp)
+    }
+  }
+
+  /**
+   * 获取内容类型标签
+   */
+  private getContentTypeLabel(contentType: string): string {
+    const labels: Record<string, string> = {
+      game: '游戏视频',
+      movie: '影视剪辑',
+      tutorial: '教程视频',
+      entertainment: '娱乐视频',
+      other: '其他视频'
+    }
+    return labels[contentType] || '视频'
+  }
+
+  /**
+   * 获取默认帧分析结果
+   */
+  private getDefaultFrameResult(timestamp: number): FrameAnalysisResult {
+    return {
+      timestamp,
+      description: '无法分析此帧',
+      objects: [],
+      actions: [],
+      emotion: '未知',
+      highlightScore: 0.5,
+      tags: []
+    }
   }
 
   private getDefaultAnalysisResult(): VideoAnalysisResult {

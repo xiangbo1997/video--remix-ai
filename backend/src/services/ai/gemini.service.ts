@@ -25,16 +25,52 @@ export class GeminiService implements IAIService {
   }
 
   async isAvailable(): Promise<boolean> {
-    if (!this.client) return false
+    if (!this.client) {
+      throw new Error('Gemini API key 未配置')
+    }
 
     try {
       const model = this.client.getGenerativeModel({ model: this.model })
       const result = await model.generateContent('test')
       return !!result.response
-    } catch (error) {
-      logger.warn('Gemini service not available')
-      return false
+    } catch (error: any) {
+      logger.warn('Gemini service not available:', error.message || error)
+      throw this.parseGeminiError(error)
     }
+  }
+
+  /**
+   * 解析 Gemini API 错误，返回用户友好的错误信息
+   */
+  private parseGeminiError(error: any): Error {
+    const status = error.status || error.response?.status
+    const message = error.message || ''
+
+    if (status === 400 || message.includes('API_KEY_INVALID') || message.includes('INVALID_ARGUMENT')) {
+      return new Error('Gemini API Key 无效')
+    }
+
+    if (status === 403 || message.includes('PERMISSION_DENIED')) {
+      return new Error('Gemini API Key 权限不足，可能需要启用 Generative AI API')
+    }
+
+    if (message.includes('not found') || message.includes('NOT_FOUND')) {
+      return new Error(`Gemini 模型 "${this.model}" 不存在或无法访问`)
+    }
+
+    if (status === 429 || message.includes('RESOURCE_EXHAUSTED') || message.includes('quota')) {
+      return new Error('Gemini API 配额已用尽，请稍后重试')
+    }
+
+    if (status === 500 || status === 503 || message.includes('UNAVAILABLE')) {
+      return new Error('Gemini 服务暂时不可用，请稍后重试')
+    }
+
+    if (message.includes('ECONNREFUSED') || message.includes('ETIMEDOUT') || message.includes('timeout')) {
+      return new Error('无法连接到 Gemini 服务，请检查网络')
+    }
+
+    return new Error(message || 'Gemini 连接失败，请检查配置')
   }
 
   async analyzeVideo(

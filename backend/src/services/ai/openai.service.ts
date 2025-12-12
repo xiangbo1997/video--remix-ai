@@ -38,15 +38,51 @@ export class OpenAIService implements IAIService {
   }
 
   async isAvailable(): Promise<boolean> {
-    if (!this.client) return false
+    if (!this.client) {
+      throw new Error('OpenAI API key 未配置')
+    }
 
     try {
       await this.client.models.list()
       return true
-    } catch (error) {
-      logger.warn('OpenAI service not available')
-      return false
+    } catch (error: any) {
+      logger.warn('OpenAI service not available:', error.message || error)
+      throw this.parseOpenAIError(error)
     }
+  }
+
+  /**
+   * 解析 OpenAI API 错误，返回用户友好的错误信息
+   */
+  private parseOpenAIError(error: any): Error {
+    const status = error.status || error.response?.status
+    const message = error.message || ''
+
+    if (status === 401 || message.includes('Incorrect API key') || message.includes('invalid')) {
+      return new Error('OpenAI API Key 无效或已过期')
+    }
+
+    if (status === 403 || message.includes('Access denied')) {
+      return new Error('OpenAI API Key 权限不足')
+    }
+
+    if (status === 404 || message.includes('does not exist')) {
+      return new Error(`OpenAI 模型 "${this.model}" 不存在或无权访问`)
+    }
+
+    if (status === 429 || message.includes('Rate limit') || message.includes('quota')) {
+      return new Error('OpenAI API 配额已用尽或请求频率超限')
+    }
+
+    if (status === 500 || status === 502 || status === 503) {
+      return new Error('OpenAI 服务暂时不可用，请稍后重试')
+    }
+
+    if (message.includes('ECONNREFUSED') || message.includes('ETIMEDOUT') || message.includes('timeout')) {
+      return new Error('无法连接到 OpenAI 服务，请检查网络或代理配置')
+    }
+
+    return new Error(message || 'OpenAI 连接失败，请检查配置')
   }
 
   async analyzeVideo(

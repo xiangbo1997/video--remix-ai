@@ -21,7 +21,9 @@ export class DeepSeekService implements IAIService {
   }
 
   async isAvailable(): Promise<boolean> {
-    if (!this.apiKey) return false
+    if (!this.apiKey) {
+      throw new Error('DeepSeek API key 未配置')
+    }
 
     try {
       const response = await axios.post(
@@ -36,14 +38,50 @@ export class DeepSeekService implements IAIService {
             'Authorization': `Bearer ${this.apiKey}`,
             'Content-Type': 'application/json',
           },
-          timeout: 5000,
+          timeout: 10000,
         }
       )
       return response.status === 200
-    } catch (error) {
-      logger.warn('DeepSeek service not available')
-      return false
+    } catch (error: any) {
+      logger.warn('DeepSeek service not available:', error.message || error)
+      throw this.parseDeepSeekError(error)
     }
+  }
+
+  /**
+   * 解析 DeepSeek API 错误，返回用户友好的错误信息
+   */
+  private parseDeepSeekError(error: any): Error {
+    const status = error.response?.status || error.status
+    const message = error.response?.data?.error?.message || error.message || ''
+
+    // 根据状态码和错误信息返回具体错误
+    if (status === 401 || message.includes('Unauthorized') || message.includes('invalid')) {
+      return new Error('DeepSeek API Key 无效或已过期')
+    }
+
+    if (status === 403 || message.includes('forbidden')) {
+      return new Error('DeepSeek API Key 权限不足')
+    }
+
+    if (status === 404 || message.includes('not found')) {
+      return new Error(`DeepSeek 模型 "${this.model}" 不存在`)
+    }
+
+    if (status === 429 || message.includes('rate limit') || message.includes('Too Many')) {
+      return new Error('DeepSeek API 请求频率超限，请稍后重试')
+    }
+
+    if (status === 500 || status === 502 || status === 503) {
+      return new Error('DeepSeek 服务暂时不可用，请稍后重试')
+    }
+
+    if (message.includes('ECONNREFUSED') || message.includes('ETIMEDOUT') || message.includes('timeout')) {
+      return new Error('无法连接到 DeepSeek 服务，请检查网络')
+    }
+
+    // 返回原始错误信息
+    return new Error(message || 'DeepSeek 连接失败，请检查配置')
   }
 
   async analyzeVideo(
