@@ -7,6 +7,8 @@ import { NotFoundError, BadRequestError, QuotaExceededError } from '../middlewar
 import { logger } from '../utils/logger'
 import { videoProcessorService } from '../services/video-processor.service'
 import { costCalculatorService } from '../services/cost-calculator.service'
+import { fileCleanupService } from '../services/file-cleanup.service'
+import { socketService } from '../services/socket.service'
 
 // 获取任务列表
 export async function getTasks(req: Request, res: Response, next: NextFunction) {
@@ -171,7 +173,7 @@ export async function cancelTask(req: Request, res: Response, next: NextFunction
     const { id } = req.params
 
     const task = await Task.findOne({ _id: id, userId })
-    
+
     if (!task) {
       throw new NotFoundError('任务不存在')
     }
@@ -180,12 +182,28 @@ export async function cancelTask(req: Request, res: Response, next: NextFunction
       throw new BadRequestError('任务已完成或失败，无法取消')
     }
 
+    if (task.status === 'cancelled') {
+      throw new BadRequestError('任务已被取消')
+    }
+
+    // 更新任务状态
+    const previousStatus = task.status
     task.status = 'cancelled'
+    task.progress = {
+      current: task.progress?.current || 0,
+      total: 100,
+      stage: 'cancelled',
+      message: '任务已被用户取消',
+    }
     await task.save()
 
-    logger.info(`Task cancelled: ${task._id}`)
+    // 通知处理服务取消任务
+    videoProcessorService.cancelTask(id)
 
-    // TODO: 通知处理服务取消任务
+    // 通过WebSocket通知客户端
+    socketService.sendTaskStatus(userId!, id, 'cancelled')
+
+    logger.info(`Task cancelled: ${task._id}, previous status: ${previousStatus}`)
 
     res.json({
       success: true,
@@ -203,16 +221,30 @@ export async function deleteTask(req: Request, res: Response, next: NextFunction
     const { id } = req.params
 
     const task = await Task.findOne({ _id: id, userId })
-    
+
     if (!task) {
       throw new NotFoundError('任务不存在')
     }
 
+    // 如果任务正在处理中，先取消
+    if (task.status === 'processing' || task.status === 'pending') {
+      videoProcessorService.cancelTask(id)
+    }
+
+    // 异步清理相关文件
+    setImmediate(async () => {
+      try {
+        await fileCleanupService.cleanupTaskFiles(task._id.toString())
+        logger.info(`Task files cleaned up: ${task._id}`)
+      } catch (error: any) {
+        logger.error(`Failed to cleanup task files: ${task._id}`, error.message)
+      }
+    })
+
+    // 删除数据库记录
     await task.deleteOne()
 
     logger.info(`Task deleted: ${task._id}`)
-
-    // TODO: 删除相关文件
 
     res.json({
       success: true,

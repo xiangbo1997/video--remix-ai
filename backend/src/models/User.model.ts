@@ -25,6 +25,8 @@ export interface IUser extends Document {
     openai?: string
     claude?: string
     qwen?: string
+    deepseek?: string
+    gemini?: string
   }
   preferences: {
     defaultContentType?: string
@@ -131,6 +133,8 @@ const userSchema = new Schema<IUser>(
       openai: String,
       claude: String,
       qwen: String,
+      deepseek: String,
+      gemini: String,
     },
     preferences: {
       defaultContentType: String,

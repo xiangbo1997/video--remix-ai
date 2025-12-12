@@ -25,6 +25,26 @@ const PROCESSING_STAGES: ProcessingStage[] = [
 
 class VideoProcessorService {
   private processingQueue: Map<string, boolean> = new Map()
+  private cancelledTasks: Set<string> = new Set()
+
+  /**
+   * 取消正在处理的任务
+   */
+  cancelTask(taskId: string): boolean {
+    if (this.processingQueue.has(taskId)) {
+      this.cancelledTasks.add(taskId)
+      logger.info(`Task marked for cancellation: ${taskId}`)
+      return true
+    }
+    return false
+  }
+
+  /**
+   * 检查任务是否被取消
+   */
+  private isTaskCancelled(taskId: string): boolean {
+    return this.cancelledTasks.has(taskId)
+  }
 
   async processTask(task: Task) {
     const taskId = task._id.toString()
@@ -38,7 +58,7 @@ class VideoProcessorService {
 
     try {
       logger.info(`Starting to process task ${taskId}`)
-      
+
       // 更新任务状态为处理中
       task.status = 'processing'
       task.progress = {
@@ -51,11 +71,20 @@ class VideoProcessorService {
       // 通知用户任务开始处理
       socketService.sendTaskStatus(task.userId.toString(), taskId, 'processing')
 
-      // 执行各个处理阶段
+      // 执行各个处理阶段（每个阶段检查是否被取消）
+      if (this.isTaskCancelled(taskId)) throw new Error('任务已被取消')
       await this.analyzeVideo(task)
+
+      if (this.isTaskCancelled(taskId)) throw new Error('任务已被取消')
       await this.extractClips(task)
+
+      if (this.isTaskCancelled(taskId)) throw new Error('任务已被取消')
       await this.generateContent(task)
+
+      if (this.isTaskCancelled(taskId)) throw new Error('任务已被取消')
       await this.renderVideo(task)
+
+      if (this.isTaskCancelled(taskId)) throw new Error('任务已被取消')
       await this.finalize(task)
 
       // 任务完成
@@ -66,13 +95,13 @@ class VideoProcessorService {
         stage: 'completed',
       }
       task.completedAt = new Date()
-      
+
       // 计算成本（模拟）
       const processingTime = Math.floor((Date.now() - task.createdAt.getTime()) / 1000)
       const aiTokens = Math.floor(Math.random() * 5000) + 1000
       const storageUsed = Math.floor(Math.random() * 500) + 100
       const aiCost = parseFloat((Math.random() * 2 + 0.5).toFixed(2))
-      
+
       task.cost = {
         aiTokens,
         aiCost,
@@ -91,19 +120,34 @@ class VideoProcessorService {
 
       logger.info(`Task ${taskId} completed successfully`)
     } catch (error: any) {
-      logger.error(`Task ${taskId} failed:`, error)
-      
-      task.status = 'failed'
-      task.error = {
-        code: 'PROCESSING_ERROR',
-        message: error.message || '视频处理失败',
-        details: error.stack,
-      }
-      await task.save()
+      // 检查是否是取消导致的错误
+      if (this.isTaskCancelled(taskId) || error.message === '任务已被取消') {
+        logger.info(`Task ${taskId} was cancelled`)
+        task.status = 'cancelled'
+        task.progress = {
+          current: task.progress?.current || 0,
+          total: 100,
+          stage: 'cancelled',
+          message: '任务已被用户取消',
+        }
+        await task.save()
+        socketService.sendTaskStatus(task.userId.toString(), taskId, 'cancelled')
+      } else {
+        logger.error(`Task ${taskId} failed:`, error)
 
-      socketService.sendTaskFailed(task.userId.toString(), taskId, task.error)
+        task.status = 'failed'
+        task.error = {
+          code: 'PROCESSING_ERROR',
+          message: error.message || '视频处理失败',
+          details: error.stack,
+        }
+        await task.save()
+
+        socketService.sendTaskFailed(task.userId.toString(), taskId, task.error)
+      }
     } finally {
       this.processingQueue.delete(taskId)
+      this.cancelledTasks.delete(taskId) // 清理取消标记
     }
   }
 

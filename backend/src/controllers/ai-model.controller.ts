@@ -248,36 +248,52 @@ export const testAIModel = async (req: Request, res: Response) => {
     }
 
     // 测试连接
-    const service = AIServiceFactory.getService(model.provider, {
-      apiKey: model.apiKey,
-      baseUrl: model.baseUrl,
-      model: model.modelId,
-    })
-
-    const isAvailable = await service.isAvailable()
-
-    if (isAvailable) {
-      // 更新状态为激活
-      model.status = 'active'
-      await model.save()
-
-      res.json({
-        success: true,
-        data: {
-          available: true,
-          message: '连接成功',
-        },
+    try {
+      const service = AIServiceFactory.getService(model.provider, {
+        apiKey: model.apiKey,
+        baseUrl: model.baseUrl,
+        model: model.modelId,
       })
-    } else {
+
+      const isAvailable = await service.isAvailable()
+
+      if (isAvailable) {
+        // 更新状态为激活
+        model.status = 'active'
+        await model.save()
+
+        res.json({
+          success: true,
+          data: {
+            available: true,
+            message: '连接成功',
+          },
+        })
+      } else {
+        // 更新状态为错误
+        model.status = 'error'
+        await model.save()
+
+        res.json({
+          success: false,
+          data: {
+            available: false,
+            message: '连接失败，请检查API Key和配置',
+          },
+        })
+      }
+    } catch (testError: any) {
       // 更新状态为错误
       model.status = 'error'
       await model.save()
+
+      logger.error('Test AI model failed:', testError.message || testError)
 
       res.json({
         success: false,
         data: {
           available: false,
-          message: '连接失败，请检查API Key和配置',
+          message: testError.message || '连接失败，请检查API Key和配置',
         },
       })
     }
@@ -333,12 +349,15 @@ export const testConnection = async (req: Request, res: Response) => {
         })
       }
     } catch (testError: any) {
-      logger.error('Connection test failed:', testError)
+      logger.error('Connection test failed:', testError.message || testError)
+
+      // 返回详细的错误信息给前端
       res.json({
         success: false,
         message: testError.message || '连接测试失败，请检查配置',
         data: {
           available: false,
+          errorDetails: testError.message,
         },
       })
     }
