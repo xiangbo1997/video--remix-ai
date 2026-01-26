@@ -9,6 +9,8 @@ import { videoProcessorService } from '../services/video-processor.service'
 import { costCalculatorService } from '../services/cost-calculator.service'
 import { fileCleanupService } from '../services/file-cleanup.service'
 import { socketService } from '../services/socket.service'
+import { downloadService } from '../services/download.service'
+import fs from 'fs'
 
 // 获取任务列表
 export async function getTasks(req: Request, res: Response, next: NextFunction) {
@@ -122,9 +124,11 @@ export async function createTask(req: Request, res: Response, next: NextFunction
       musicId: config.musicId,
       subtitleEnabled: config.subtitleEnabled !== false,
       watermarkEnabled: config.watermarkEnabled || false,
+      selectedClips: config.selectedClips || [],  // 保存用户选择的精彩片段
     }
-    
+
     logger.info(`🔍 [createTask] Task config before save:`, JSON.stringify(taskConfig, null, 2))
+    logger.info(`🔍 [createTask] selectedClips: ${JSON.stringify(config.selectedClips)}`)
     
     const task = new Task({
       userId,
@@ -214,6 +218,80 @@ export async function cancelTask(req: Request, res: Response, next: NextFunction
   }
 }
 
+/**
+ * 暂停任务
+ * POST /api/v1/tasks/:id/pause
+ */
+export async function pauseTask(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = req.user?.userId
+    const { id } = req.params
+
+    const task = await Task.findOne({ _id: id, userId })
+
+    if (!task) {
+      throw new NotFoundError('任务不存在')
+    }
+
+    if (task.status !== 'processing') {
+      throw new BadRequestError('只有处理中的任务才能暂停')
+    }
+
+    // 通知处理服务暂停任务
+    const paused = videoProcessorService.pauseTask(id)
+
+    if (!paused) {
+      throw new BadRequestError('任务暂停失败，可能已经暂停或不在处理中')
+    }
+
+    logger.info(`Task pause requested: ${task._id}`)
+
+    res.json({
+      success: true,
+      message: '任务暂停请求已发送',
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 恢复任务
+ * POST /api/v1/tasks/:id/resume
+ */
+export async function resumeTask(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = req.user?.userId
+    const { id } = req.params
+
+    const task = await Task.findOne({ _id: id, userId })
+
+    if (!task) {
+      throw new NotFoundError('任务不存在')
+    }
+
+    if (task.status !== 'paused') {
+      throw new BadRequestError('只有暂停中的任务才能恢复')
+    }
+
+    // 通知处理服务恢复任务
+    const resumed = videoProcessorService.resumeTask(id)
+
+    if (!resumed) {
+      throw new BadRequestError('任务恢复失败')
+    }
+
+    logger.info(`Task resumed: ${task._id}`)
+
+    res.json({
+      success: true,
+      message: '任务已恢复',
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
 // 删除任务
 export async function deleteTask(req: Request, res: Response, next: NextFunction) {
   try {
@@ -284,38 +362,181 @@ export async function getTaskStats(req: Request, res: Response, next: NextFuncti
   }
 }
 
-// 估算任务成本
-export async function estimateTaskCost(req: Request, res: Response, next: NextFunction) {
+/**
+ * 批量打包下载任务输出
+ * POST /api/v1/tasks/batch-download
+ *
+ * 请求体:
+ * {
+ *   taskIds: string[],       // 任务ID数组
+ *   filename?: string,       // 自定义ZIP文件名
+ *   includeMetadata?: boolean // 是否包含元数据
+ * }
+ */
+export async function batchDownload(req: Request, res: Response, next: NextFunction) {
   try {
     const userId = req.user?.userId
-    const { modelId, videoDuration, outputRatios, contentType, enableTTS } = req.body
+    const { taskIds, filename, includeMetadata = true } = req.body
 
-    // 验证必填参数
-    if (!modelId || !videoDuration || !outputRatios || !contentType) {
-      throw new BadRequestError('缺少必填参数')
+    if (!taskIds || !Array.isArray(taskIds) || taskIds.length === 0) {
+      throw new BadRequestError('请提供要下载的任务ID')
     }
 
-    // 获取AI模型信息
-    const aiModel = await AIModel.findOne({ _id: modelId, userId })
-    if (!aiModel) {
-      throw new NotFoundError('AI模型不存在')
+    if (taskIds.length > 20) {
+      throw new BadRequestError('单次最多下载20个任务')
     }
 
-    // 计算成本
-    const estimate = await costCalculatorService.estimateTaskCost(
-      aiModel.modelId,
-      aiModel.provider,
-      {
-        videoDuration,
-        outputRatios,
-        contentType,
-        enableTTS,
-      }
-    )
+    logger.info(`Batch download requested: ${taskIds.length} tasks by user ${userId}`)
+
+    const result = await downloadService.batchDownload({
+      taskIds,
+      userId: userId!,
+      filename,
+      includeMetadata,
+    })
 
     res.json({
       success: true,
-      data: estimate,
+      data: result,
+      message: `已打包 ${result.fileCount} 个文件`,
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 下载打包文件
+ * GET /api/v1/downloads/:filename
+ */
+export async function downloadFile(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { filename } = req.params
+
+    // 安全检查：防止路径遍历
+    if (filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      throw new BadRequestError('无效的文件名')
+    }
+
+    const exists = await downloadService.downloadExists(filename)
+    if (!exists) {
+      throw new NotFoundError('下载文件不存在或已过期')
+    }
+
+    const filePath = downloadService.getDownloadPath(filename)
+    const stats = fs.statSync(filePath)
+
+    res.setHeader('Content-Type', 'application/zip')
+    res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`)
+    res.setHeader('Content-Length', stats.size)
+
+    const fileStream = fs.createReadStream(filePath)
+    fileStream.pipe(res)
+
+    // 下载完成后异步删除文件（可选）
+    fileStream.on('end', () => {
+      // 延迟删除，给用户重试的机会
+      setTimeout(async () => {
+        try {
+          await downloadService.deleteDownload(filename)
+        } catch (error) {
+          // 忽略错误
+        }
+      }, 5 * 60 * 1000)  // 5分钟后删除
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 清理过期下载文件（管理员接口）
+ * POST /api/v1/downloads/cleanup
+ */
+export async function cleanupDownloads(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { maxAgeMinutes = 60 } = req.body
+
+    const deletedCount = await downloadService.cleanupExpiredDownloads(maxAgeMinutes)
+
+    res.json({
+      success: true,
+      data: { deletedCount },
+      message: `已清理 ${deletedCount} 个过期文件`,
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 获取下载统计
+ * GET /api/v1/downloads/stats
+ */
+export async function getDownloadStats(_req: Request, res: Response, next: NextFunction) {
+  try {
+    const stats = await downloadService.getDownloadStats()
+
+    res.json({
+      success: true,
+      data: stats,
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 下载任务所有输出（打包成ZIP）
+ * GET /api/v1/tasks/:id/download-all
+ */
+export async function downloadTaskOutputs(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = req.user?.userId
+    const { id } = req.params
+
+    // 获取任务
+    const task = await Task.findOne({ _id: id, userId })
+    if (!task) {
+      throw new NotFoundError('任务不存在')
+    }
+
+    if (task.status !== 'completed') {
+      throw new BadRequestError('任务尚未完成')
+    }
+
+    if (!task.results?.outputs || task.results.outputs.length === 0) {
+      throw new BadRequestError('任务没有输出文件')
+    }
+
+    // 使用下载服务打包
+    const result = await downloadService.batchDownload({
+      taskIds: [id],
+      userId: userId!,
+      filename: `task-${id}-outputs.zip`,
+      includeMetadata: true,
+    })
+
+    // 获取打包文件路径并流式返回
+    const filePath = downloadService.getDownloadPath(result.filename)
+    const stats = fs.statSync(filePath)
+
+    res.setHeader('Content-Type', 'application/zip')
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`)
+    res.setHeader('Content-Length', stats.size)
+
+    const fileStream = fs.createReadStream(filePath)
+    fileStream.pipe(res)
+
+    // 下载完成后异步删除文件
+    fileStream.on('end', () => {
+      setTimeout(async () => {
+        try {
+          await downloadService.deleteDownload(result.filename)
+        } catch (error) {
+          // 忽略错误
+        }
+      }, 5 * 60 * 1000)  // 5分钟后删除
     })
   } catch (error) {
     next(error)
