@@ -95,7 +95,7 @@ export class QwenService implements IAIService {
 
   async analyzeVideo(
     videoPath: string,
-    options?: { extractFrames?: boolean; analyzeAudio?: boolean }
+    _options?: { extractFrames?: boolean; analyzeAudio?: boolean }
   ): Promise<VideoAnalysisResult> {
     if (!this.apiKey) {
       throw new Error('Qwen API key not provided')

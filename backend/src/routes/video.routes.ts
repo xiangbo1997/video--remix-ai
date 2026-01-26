@@ -9,10 +9,10 @@ const router = Router()
 
 // 配置文件上传
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
+  destination: (_req, _file, cb) => {
     cb(null, 'uploads/videos/')
   },
-  filename: (req, file, cb) => {
+  filename: (_req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9)
     cb(null, uniqueSuffix + path.extname(file.originalname))
   },
@@ -23,7 +23,7 @@ const upload = multer({
   limits: {
     fileSize: 2 * 1024 * 1024 * 1024, // 2GB
   },
-  fileFilter: (req, file, cb) => {
+  fileFilter: (_req, file, cb) => {
     const allowedTypes = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska']
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true)
@@ -40,6 +40,7 @@ router.use(authMiddleware)
 router.get('/', videoController.getVideos)
 router.get('/stats', videoController.getVideoStats)
 router.get('/:id', videoController.getVideo)
+router.get('/:id/stream', videoController.streamVideo)
 router.get('/:id/frame', videoController.getVideoFrame)
 router.get('/:id/quick-analyze', videoController.quickAnalyzeVideo)
 router.post('/', uploadLimiter, upload.single('video'), videoController.uploadVideo)

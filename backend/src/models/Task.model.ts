@@ -1,5 +1,13 @@
 import mongoose, { Schema, Document, Types } from 'mongoose'
 
+// 用户选择的片段接口
+export interface ISelectedClip {
+  startTime: number
+  endTime: number
+  score: number
+  reason: string
+}
+
 export interface ITask extends Document {
   userId: Types.ObjectId
   videoId: Types.ObjectId
@@ -18,22 +26,113 @@ export interface ITask extends Document {
     musicId?: Types.ObjectId
     subtitleEnabled: boolean
     watermarkEnabled: boolean
+    selectedClips?: ISelectedClip[]  // 用户选择的精彩片段
+    // 语音分析配置
+    speechAnalysisEnabled?: boolean   // 是否启用语音分析（提取音频→转文字→AI分析）
+    speechAnalysisConfig?: {
+      provider?: 'openai' | 'local'   // 语音转文字服务
+      language?: string               // 语言代码（如 'zh', 'en'）
+      generateSubtitles?: boolean     // 是否生成字幕
+      highlightFromSpeech?: boolean   // 是否基于语音内容识别精彩片段
+    }
+    // 防侵权配置
+    antiCopyrightEnabled?: boolean   // 是否启用防侵权处理（默认 true）
+    antiCopyrightStrength?: 'low' | 'medium' | 'high'  // 防侵权强度
+    antiCopyrightConfig?: {          // 自定义防侵权配置
+      mirrorHorizontal?: boolean
+      mirrorVertical?: boolean
+      rotation?: number
+      scale?: number
+      cropPercent?: number
+      speedFactor?: number
+      colorShift?: number
+      saturationAdjust?: number
+      brightnessAdjust?: number
+      contrastAdjust?: number
+      vignetteStrength?: number
+      pitchShift?: number
+      borderStyle?: string
+      borderWidth?: number
+      borderColor?: string
+    }
   }
-  status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'
+  status: 'pending' | 'processing' | 'paused' | 'completed' | 'failed' | 'cancelled'
   progress: {
     current: number
     total: number
     stage: string
     message?: string
+    estimatedTimeRemaining?: number  // 预估剩余时间（秒）
+    startedAt?: Date                 // 阶段开始时间
   }
-  results: Array<{
-    ratio: string
-    outputPath: string
-    thumbnailPath?: string
-    duration: number
-    fileSize: number
-    downloadUrl?: string
-  }>
+  results: {
+    analysis?: {
+      duration: number
+      highlights: Array<{
+        startTime: number
+        endTime: number
+        score: number
+        reason: string
+        tags?: string[]
+        source?: string
+      }>
+      scenes?: any[]
+      summary?: string
+      tags?: string[]
+      aiProvider?: string
+    }
+    // 语音转录结果
+    transcription?: {
+      text: string                    // 完整文本
+      language: string                // 检测到的语言
+      duration: number                // 音频时长
+      segments: Array<{               // 带时间戳的片段
+        startTime: number
+        endTime: number
+        text: string
+      }>
+      srtPath?: string                // SRT 字幕文件路径
+    }
+    // 基于转录的分析结果
+    speechAnalysis?: {
+      summary: string                 // 内容摘要
+      topics: string[]                // 主题
+      highlights: Array<{             // 基于语音内容的精彩片段
+        startTime: number
+        endTime: number
+        score: number
+        reason: string
+        category: string
+        text: string
+        keywords: string[]
+      }>
+    }
+    clips?: Array<{
+      id: string
+      start: number
+      end: number
+      score: number
+      reason: string
+    }>
+    generated?: {
+      title?: string
+      description?: string
+      tags?: string[]
+      captions?: Array<{
+        timestamp: number
+        text: string
+      }>
+    }
+    outputs?: Array<{
+      ratio: string
+      outputPath: string
+      thumbnailPath?: string
+      duration: number
+      fileSize: number
+      downloadUrl?: string
+      resolution?: string
+    }>
+  }
   error?: {
     code: string
     message: string
@@ -103,10 +202,66 @@ const taskSchema = new Schema<ITask>(
         type: Boolean,
         default: false,
       },
+      selectedClips: [
+        {
+          startTime: Number,
+          endTime: Number,
+          score: Number,
+          reason: String,
+        },
+      ],
+      // 语音分析配置
+      speechAnalysisEnabled: {
+        type: Boolean,
+        default: false,
+      },
+      speechAnalysisConfig: {
+        provider: {
+          type: String,
+          enum: ['openai', 'local'],
+          default: 'openai',
+        },
+        language: String,
+        generateSubtitles: {
+          type: Boolean,
+          default: true,
+        },
+        highlightFromSpeech: {
+          type: Boolean,
+          default: true,
+        },
+      },
+      // 防侵权配置
+      antiCopyrightEnabled: {
+        type: Boolean,
+        default: true,  // 默认启用
+      },
+      antiCopyrightStrength: {
+        type: String,
+        enum: ['low', 'medium', 'high'],
+        default: 'medium',
+      },
+      antiCopyrightConfig: {
+        mirrorHorizontal: Boolean,
+        mirrorVertical: Boolean,
+        rotation: Number,
+        scale: Number,
+        cropPercent: Number,
+        speedFactor: Number,
+        colorShift: Number,
+        saturationAdjust: Number,
+        brightnessAdjust: Number,
+        contrastAdjust: Number,
+        vignetteStrength: Number,
+        pitchShift: Number,
+        borderStyle: String,
+        borderWidth: Number,
+        borderColor: String,
+      },
     },
     status: {
       type: String,
-      enum: ['pending', 'processing', 'completed', 'failed', 'cancelled'],
+      enum: ['pending', 'processing', 'paused', 'completed', 'failed', 'cancelled'],
       default: 'pending',
       index: true,
     },
@@ -124,17 +279,13 @@ const taskSchema = new Schema<ITask>(
         default: 'pending',
       },
       message: String,
+      estimatedTimeRemaining: Number,
+      startedAt: Date,
     },
-    results: [
-      {
-        ratio: String,
-        outputPath: String,
-        thumbnailPath: String,
-        duration: Number,
-        fileSize: Number,
-        downloadUrl: String,
-      },
-    ],
+    results: {
+      type: Schema.Types.Mixed,
+      default: {},
+    },
     error: {
       code: String,
       message: String,

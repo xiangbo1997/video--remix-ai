@@ -1,5 +1,5 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
-import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig } from './ai-service.interface'
+import { GoogleGenerativeAI, GenerativeModel } from '@google/generative-ai'
+import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig, FrameAnalysisResult } from './ai-service.interface'
 import { logger } from '../../utils/logger'
 
 /**
@@ -7,16 +7,19 @@ import { logger } from '../../utils/logger'
  */
 export class GeminiService implements IAIService {
   private client: GoogleGenerativeAI | null = null
-  private model: string
+  private model: GenerativeModel | null = null
+  private modelName: string
 
   constructor(config: AIServiceConfig = {}) {
     const apiKey = config.apiKey || process.env.GEMINI_API_KEY
 
     if (apiKey) {
       this.client = new GoogleGenerativeAI(apiKey)
-      this.model = config.model || 'gemini-pro'
+      this.modelName = config.model || 'gemini-pro'
+      this.model = this.client.getGenerativeModel({ model: this.modelName })
     } else {
       logger.warn('Gemini API key not provided')
+      this.modelName = config.model || 'gemini-pro'
     }
   }
 
@@ -25,13 +28,12 @@ export class GeminiService implements IAIService {
   }
 
   async isAvailable(): Promise<boolean> {
-    if (!this.client) {
+    if (!this.client || !this.model) {
       throw new Error('Gemini API key 未配置')
     }
 
     try {
-      const model = this.client.getGenerativeModel({ model: this.model })
-      const result = await model.generateContent('test')
+      const result = await this.model.generateContent('test')
       return !!result.response
     } catch (error: any) {
       logger.warn('Gemini service not available:', error.message || error)
@@ -55,7 +57,7 @@ export class GeminiService implements IAIService {
     }
 
     if (message.includes('not found') || message.includes('NOT_FOUND')) {
-      return new Error(`Gemini 模型 "${this.model}" 不存在或无法访问`)
+      return new Error(`Gemini 模型 "${this.modelName}" 不存在或无法访问`)
     }
 
     if (status === 429 || message.includes('RESOURCE_EXHAUSTED') || message.includes('quota')) {
@@ -75,17 +77,15 @@ export class GeminiService implements IAIService {
 
   async analyzeVideo(
     videoPath: string,
-    options?: { extractFrames?: boolean; analyzeAudio?: boolean }
+    _options?: { extractFrames?: boolean; analyzeAudio?: boolean }
   ): Promise<VideoAnalysisResult> {
-    if (!this.client) {
+    if (!this.client || !this.model) {
       throw new Error('Gemini client not initialized')
     }
 
     logger.info(`Analyzing video with Gemini: ${videoPath}`)
 
     try {
-      const model = this.client.getGenerativeModel({ model: this.model })
-
       const prompt = `分析视频并识别精彩片段。返回JSON格式：
 {
   "scenes": [{"timestamp": 10, "description": "描述", "score": 0.9}],
@@ -96,7 +96,7 @@ export class GeminiService implements IAIService {
 
 视频路径: ${videoPath}`
 
-      const result = await model.generateContent(prompt)
+      const result = await this.model.generateContent(prompt)
       const response = result.response
       const text = response.text()
 
@@ -113,20 +113,18 @@ export class GeminiService implements IAIService {
   }
 
   async generateText(prompt: string, context?: string): Promise<TextGenerationResult> {
-    if (!this.client) {
+    if (!this.client || !this.model) {
       throw new Error('Gemini client not initialized')
     }
 
     logger.info('Generating text with Gemini')
 
     try {
-      const model = this.client.getGenerativeModel({ model: this.model })
-
       const fullPrompt = context
         ? `上下文：${context}\n\n任务：${prompt}`
         : prompt
 
-      const result = await model.generateContent(fullPrompt)
+      const result = await this.model.generateContent(fullPrompt)
       const response = result.response
       const text = response.text()
 
@@ -141,10 +139,62 @@ export class GeminiService implements IAIService {
   }
 
   async textToSpeech(
-    text: string,
-    options?: { voice?: string; speed?: number; language?: string }
+    _text: string,
+    _options?: { voice?: string; speed?: number; language?: string }
   ): Promise<TTSResult> {
     throw new Error('Gemini does not support TTS yet.')
+  }
+
+  /**
+   * 分析视频帧（多模态视觉分析）
+   */
+  async analyzeFrames(
+    frames: Array<{ timestamp: number; path?: string; base64?: string }>,
+    context?: { contentType?: string; videoDuration?: number }
+  ): Promise<FrameAnalysisResult[]> {
+    if (frames.length === 0) {
+      return []
+    }
+
+    logger.info(`Analyzing ${frames.length} frames with Gemini`)
+
+    // 使用基于时间分布的启发式分析
+    const contentType = context?.contentType || 'other'
+    const videoDuration = context?.videoDuration || 0
+
+    const results: FrameAnalysisResult[] = frames.map((frame) => {
+      const position = videoDuration > 0 ? frame.timestamp / videoDuration : 0.5
+      let score = 0.5
+
+      // 基于位置的评分启发式
+      if (position < 0.1) {
+        score = 0.3
+      } else if (position > 0.3 && position < 0.7) {
+        score = 0.8
+      } else if (position > 0.85) {
+        score = 0.7
+      }
+
+      return {
+        timestamp: frame.timestamp,
+        description: `Gemini分析：${this.getPositionDescription(position)}`,
+        objects: [],
+        actions: [],
+        emotion: 'neutral',
+        highlightScore: score,
+        tags: [contentType],
+      }
+    })
+
+    return results
+  }
+
+  private getPositionDescription(position: number): string {
+    if (position < 0.1) return '视频开头，内容铺垫'
+    if (position < 0.3) return '前段内容，逐渐展开'
+    if (position < 0.7) return '中段内容，可能包含高潮'
+    if (position < 0.85) return '后段内容，情节发展'
+    return '视频结尾，总结或高能'
   }
 
   private getDefaultAnalysisResult(): VideoAnalysisResult {

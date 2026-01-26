@@ -5,7 +5,7 @@ import { AIModel } from '../models/AIModel.model'
 import { logger } from '../utils/logger'
 import { NotFoundError, BadRequestError } from '../utils/errors'
 import { ffmpegService } from '../services/ffmpeg.service'
-import { clipAnalyzerService, AnalysisResult, ClipSegment } from '../services/clip-analyzer.service'
+import { clipAnalyzerService } from '../services/clip-analyzer.service'
 import { fileCleanupService } from '../services/file-cleanup.service'
 import path from 'path'
 import fs from 'fs/promises'
@@ -24,6 +24,7 @@ export async function getVideos(req: Request, res: Response, next: NextFunction)
     
     if (search) {
       query.$or = [
+        { name: { $regex: search, $options: 'i' } },
         { originalFilename: { $regex: search, $options: 'i' } },
         { tags: { $in: [search] } },
       ]
@@ -128,7 +129,7 @@ export async function uploadVideo(req: Request, res: Response, next: NextFunctio
         logger.info(`Video metadata updated: ${video._id}`)
       } catch (error) {
         logger.error(`Failed to get video metadata: ${video._id}`, error)
-        video.status = 'error'
+        video.status = 'failed'
         await video.save()
       }
     })
@@ -148,14 +149,15 @@ export async function updateVideo(req: Request, res: Response, next: NextFunctio
   try {
     const userId = req.user?.userId
     const { id } = req.params
-    const { contentType, tags } = req.body
+    const { name, contentType, tags } = req.body
 
     const video = await Video.findOne({ _id: id, userId, isDeleted: false })
-    
+
     if (!video) {
       throw new NotFoundError('视频不存在')
     }
 
+    if (name !== undefined) video.name = name
     if (contentType) video.contentType = contentType
     if (tags) video.tags = tags
 
@@ -456,6 +458,76 @@ export async function quickAnalyzeVideo(req: Request, res: Response, next: NextF
         segments
       }
     })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 流式传输视频文件
+ * GET /api/v1/videos/:id/stream
+ */
+export async function streamVideo(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = req.user?.userId
+    const { id } = req.params
+
+    const video = await Video.findOne({ _id: id, userId, isDeleted: false })
+    if (!video) {
+      throw new NotFoundError('视频不存在')
+    }
+
+    // 检查文件是否存在
+    try {
+      await fs.access(video.filePath)
+    } catch {
+      throw new NotFoundError('视频文件不存在')
+    }
+
+    const stat = await fs.stat(video.filePath)
+    const fileSize = stat.size
+    const range = req.headers.range
+
+    // 设置 Content-Type
+    const ext = path.extname(video.filePath).toLowerCase()
+    const mimeTypes: Record<string, string> = {
+      '.mp4': 'video/mp4',
+      '.mov': 'video/quicktime',
+      '.avi': 'video/x-msvideo',
+      '.mkv': 'video/x-matroska',
+      '.webm': 'video/webm'
+    }
+    const contentType = mimeTypes[ext] || 'video/mp4'
+
+    if (range) {
+      // 支持 Range 请求（视频拖动）
+      const parts = range.replace(/bytes=/, '').split('-')
+      const start = parseInt(parts[0], 10)
+      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1
+      const chunkSize = end - start + 1
+
+      const { createReadStream } = await import('fs')
+      const stream = createReadStream(video.filePath, { start, end })
+
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkSize,
+        'Content-Type': contentType,
+      })
+
+      stream.pipe(res)
+    } else {
+      // 完整文件请求
+      res.writeHead(200, {
+        'Content-Length': fileSize,
+        'Content-Type': contentType,
+      })
+
+      const { createReadStream } = await import('fs')
+      const stream = createReadStream(video.filePath)
+      stream.pipe(res)
+    }
   } catch (error) {
     next(error)
   }

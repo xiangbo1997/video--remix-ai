@@ -409,7 +409,7 @@ export default function ClipPreview({
               <div className="aspect-video bg-black rounded-lg overflow-hidden mb-3">
                 <video
                   ref={videoRef}
-                  src={`/api/v1/uploads/videos/${videoId}`}
+                  src={`/api/v1/videos/${videoId}/stream`}
                   className="w-full h-full object-contain"
                   controls
                 />

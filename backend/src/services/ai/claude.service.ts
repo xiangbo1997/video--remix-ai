@@ -4,7 +4,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig, FrameAnalysisResult } from './ai-service.interface'
 import { logger } from '../../utils/logger'
-import { ffmpegService } from '../ffmpeg.service'
+// ffmpegService 暂未使用，保留以备后续视频帧提取功能
 
 /**
  * Claude AI服务实现
@@ -271,7 +271,7 @@ export class ClaudeService implements IAIService {
 
   async analyzeVideo(
     videoPath: string,
-    options?: { extractFrames?: boolean; analyzeAudio?: boolean }
+    _options?: { extractFrames?: boolean; analyzeAudio?: boolean }
   ): Promise<VideoAnalysisResult> {
     // 检查是否有可用的 API 方式
     if (!this.client && !this.useOpenAIFormat) {
@@ -427,8 +427,8 @@ export class ClaudeService implements IAIService {
   }
 
   async textToSpeech(
-    text: string,
-    options?: { voice?: string; speed?: number; language?: string }
+    _text: string,
+    _options?: { voice?: string; speed?: number; language?: string }
   ): Promise<TTSResult> {
     // Claude不支持TTS
     throw new Error('Claude does not support TTS. Please use OpenAI TTS or Edge TTS.')

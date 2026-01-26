@@ -4,6 +4,7 @@ export interface Video {
   _id: string
   filename: string
   originalFilename: string
+  name?: string              // 用户自定义名称
   fileSize: number
   duration: number
   resolution: {
@@ -144,7 +145,7 @@ export const videoService = {
   // 更新视频信息
   async updateVideo(
     id: string,
-    data: { contentType?: string; tags?: string[] }
+    data: { name?: string; contentType?: string; tags?: string[] }
   ): Promise<Video> {
     const response = await api.patch(`/videos/${id}`, data)
     return response.data
@@ -171,7 +172,8 @@ export const videoService = {
     options: AnalyzeOptions = {}
   ): Promise<VideoAnalysisResult> {
     const response = await api.post(`/videos/${videoId}/analyze`, options)
-    return response.data.data
+    // api 拦截器已返回 response.data，所以这里直接取 data 字段
+    return response.data
   },
 
   /**
@@ -186,7 +188,8 @@ export const videoService = {
     const response = await api.get(`/videos/${videoId}/quick-analyze`, {
       params: { threshold }
     })
-    return response.data.data
+    // api 拦截器已返回 response.data，所以这里直接取 data 字段
+    return response.data
   },
 
   /**

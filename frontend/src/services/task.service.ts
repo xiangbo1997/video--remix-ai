@@ -21,14 +21,48 @@ export interface Task {
     stage: string
     message?: string
   }
-  results: Array<{
-    ratio: string
-    outputPath: string
-    thumbnailPath?: string
-    duration: number
-    fileSize: number
-    downloadUrl?: string
-  }>
+  results: {
+    analysis?: {
+      duration: number
+      highlights: Array<{
+        startTime: number
+        endTime: number
+        score: number
+        reason: string
+        tags?: string[]
+        source?: string
+      }>
+      scenes?: any[]
+      summary?: string
+      tags?: string[]
+      aiProvider?: string
+    }
+    clips?: Array<{
+      id: string
+      start: number
+      end: number
+      score: number
+      reason: string
+    }>
+    generated?: {
+      title?: string
+      description?: string
+      tags?: string[]
+      captions?: Array<{
+        timestamp: number
+        text: string
+      }>
+    }
+    outputs?: Array<{
+      ratio: string
+      outputPath: string
+      thumbnailPath?: string
+      duration: number
+      fileSize: number
+      downloadUrl?: string
+      resolution?: string
+    }>
+  }
   error?: {
     code: string
     message: string
@@ -40,6 +74,16 @@ export interface Task {
   }
   createdAt: string
   updatedAt: string
+  startedAt?: string
+  completedAt?: string
+}
+
+// 用户选择的片段接口
+export interface SelectedClip {
+  startTime: number
+  endTime: number
+  score: number
+  reason: string
 }
 
 export interface CreateTaskData {
@@ -49,8 +93,10 @@ export interface CreateTaskData {
   config: {
     outputRatios: string[]
     maxDuration?: number
-    aiService: string
-    aiModel?: string
+    aiModelId?: string      // AI 模型 ID
+    aiProvider?: string     // AI 提供商
+    aiService?: string      // AI 服务（兼容旧字段）
+    aiModel?: string        // AI 模型名称（兼容旧字段）
     temperature?: number
     highlightCount?: number
     transitionStyle?: string
@@ -58,6 +104,7 @@ export interface CreateTaskData {
     musicId?: string
     subtitleEnabled?: boolean
     watermarkEnabled?: boolean
+    selectedClips?: SelectedClip[]  // 用户选择的精彩片段
   }
 }
 

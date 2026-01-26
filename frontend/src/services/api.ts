@@ -73,7 +73,8 @@ api.interceptors.response.use(
     }
 
     // 返回错误信息
-    const errorMessage = error.response?.data?.error?.message || '请求失败'
+    const errorData = error.response?.data as { error?: { message?: string }; message?: string } | undefined
+    const errorMessage = errorData?.error?.message || errorData?.message || '请求失败'
     return Promise.reject(new Error(errorMessage))
   }
 )

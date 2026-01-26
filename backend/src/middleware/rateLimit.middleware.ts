@@ -1,5 +1,5 @@
 import rateLimit from 'express-rate-limit'
-import { getRedisClient } from '../config/redis'
+// getRedisClient 保留以备后续 Redis 存储限流状态
 
 // 基础限流配置
 export const basicLimiter = rateLimit({

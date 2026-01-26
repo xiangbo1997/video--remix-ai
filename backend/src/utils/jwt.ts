@@ -12,15 +12,16 @@ export interface JWTPayload {
 }
 
 export function generateToken(payload: JWTPayload): string {
+  // 使用类型断言绕过 expiresIn 的严格类型检查
   return jwt.sign(payload, JWT_SECRET, {
     expiresIn: JWT_EXPIRES_IN,
-  })
+  } as jwt.SignOptions)
 }
 
 export function generateRefreshToken(payload: JWTPayload): string {
   return jwt.sign(payload, JWT_REFRESH_SECRET, {
     expiresIn: JWT_REFRESH_EXPIRES_IN,
-  })
+  } as jwt.SignOptions)
 }
 
 export function verifyToken(token: string): JWTPayload {

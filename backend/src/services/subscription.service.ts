@@ -1,4 +1,4 @@
-import { User, IUser } from '../models/User.model'
+import { User } from '../models/User.model'
 import { logger } from '../utils/logger'
 
 /**

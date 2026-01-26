@@ -228,11 +228,11 @@ export default function TaskList() {
               )}
 
               {/* 结果 */}
-              {task.status === 'completed' && task.results && task.results.length > 0 && (
+              {task.status === 'completed' && task.results?.outputs && task.results.outputs.length > 0 && (
                 <div className="mb-4">
                   <div className="flex items-center space-x-2 mb-3">
                     <span className="text-text-secondary text-sm">输出:</span>
-                    {task.results.map((result, index) => (
+                    {task.results.outputs.map((result: any, index: number) => (
                       <div
                         key={index}
                         className="px-3 py-1 bg-bg-primary rounded-lg text-sm text-text-primary"
@@ -248,17 +248,17 @@ export default function TaskList() {
                     >
                       查看详情
                     </Link>
-                    {task.results[0]?.outputPath && (
+                    {task.results.outputs[0]?.outputPath && (
                       <>
                         <button
-                          onClick={() => window.open(task.results[0].outputPath, '_blank')}
+                          onClick={() => window.open(task.results.outputs![0].outputPath, '_blank')}
                           className="px-4 py-2 border border-border-primary rounded-lg text-text-primary hover:border-brand-primary hover:text-brand-primary transition-all text-sm"
                           title="在新窗口预览视频"
                         >
                           预览
                         </button>
                         <a
-                          href={task.results[0].downloadUrl || task.results[0].outputPath}
+                          href={task.results.outputs![0].downloadUrl || task.results.outputs![0].outputPath}
                           download
                           className="px-4 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity text-sm"
                           title="下载视频文件"

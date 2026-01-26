@@ -5,6 +5,7 @@ import { ClaudeService } from './claude.service'
 import { DeepSeekService } from './deepseek.service'
 import { QwenService } from './qwen.service'
 import { GeminiService } from './gemini.service'
+import { EdgeTTSService } from './edge-tts.service'
 import { logger } from '../../utils/logger'
 
 /**
@@ -51,6 +52,10 @@ export class AIServiceFactory {
 
       case 'gemini':
         return new GeminiService(config)
+
+      case 'edge-tts':
+      case 'edgetts':
+        return new EdgeTTSService(config)
 
       default:
         logger.warn(`Unknown AI service: ${serviceName}, falling back to Ollama`)

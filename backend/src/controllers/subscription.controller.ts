@@ -57,7 +57,7 @@ export async function getPlan(req: Request, res: Response, next: NextFunction) {
 /**
  * 获取当前用户的订阅信息
  */
-export async function getCurrentSubscription(req: Request, res: Response, next: NextFunction) {
+export async function getCurrentSubscription(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const userId = req.user?.userId
 
@@ -69,7 +69,7 @@ export async function getCurrentSubscription(req: Request, res: Response, next: 
     if (!subscription) {
       // 返回免费计划
       const freePlan = await SubscriptionPlan.findOne({ code: 'free' })
-      return res.json({
+      res.json({
         success: true,
         data: {
           plan: freePlan,
@@ -77,6 +77,7 @@ export async function getCurrentSubscription(req: Request, res: Response, next: 
           isFreePlan: true,
         },
       })
+      return
     }
 
     res.json({

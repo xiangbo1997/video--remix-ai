@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { taskService, Task } from '@/services/task.service'
 import { useTaskProgress, useTaskStatus } from '@/hooks/useSocket'
+import { useToast } from '@/components/Toast'
 
 export default function TaskDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const toast = useToast()
   const [task, setTask] = useState<Task | null>(null)
   const [loading, setLoading] = useState(true)
+  const [downloadingAll, setDownloadingAll] = useState(false)
 
   useEffect(() => {
     if (id) {
@@ -48,9 +51,10 @@ export default function TaskDetail() {
 
     try {
       await taskService.cancelTask(id!)
+      toast.success('任务已取消')
       loadTask()
     } catch (error) {
-      alert('取消失败')
+      toast.error('取消失败')
     }
   }
 
@@ -59,9 +63,50 @@ export default function TaskDetail() {
 
     try {
       await taskService.deleteTask(id!)
+      toast.success('任务已删除')
       navigate('/tasks')
     } catch (error) {
-      alert('删除失败')
+      toast.error('删除失败')
+    }
+  }
+
+  // 批量下载所有视频
+  const handleDownloadAll = async () => {
+    if (!task?.results?.outputs || task.results.outputs.length === 0) return
+
+    setDownloadingAll(true)
+    try {
+      // 使用后端批量下载 API
+      const response = await fetch(`/api/v1/tasks/${id}/download-all`, {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem('token')}`,
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error('下载失败')
+      }
+
+      // 获取文件名
+      const contentDisposition = response.headers.get('Content-Disposition')
+      const filename = contentDisposition
+        ? contentDisposition.split('filename=')[1]?.replace(/"/g, '')
+        : `task-${id}-videos.zip`
+
+      // 创建 Blob 并下载
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+    } catch (error: any) {
+      toast.error(error.message || '批量下载失败')
+    } finally {
+      setDownloadingAll(false)
     }
   }
 
@@ -201,11 +246,31 @@ export default function TaskDetail() {
       )}
 
       {/* 输出结果 */}
-      {task.status === 'completed' && task.results && task.results.length > 0 && (
+      {task.status === 'completed' && task.results?.outputs && task.results.outputs.length > 0 && (
         <div className="bg-bg-tertiary border border-border-primary rounded-xl p-6 mb-6">
-          <h2 className="text-lg font-semibold text-text-primary mb-4">输出结果</h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-text-primary">输出结果</h2>
+            {task.results.outputs.length > 1 && (
+              <button
+                onClick={handleDownloadAll}
+                disabled={downloadingAll}
+                className="px-4 py-2 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-2"
+              >
+                {downloadingAll ? (
+                  <>
+                    <span className="animate-spin">⏳</span>
+                    打包中...
+                  </>
+                ) : (
+                  <>
+                    📦 批量下载全部
+                  </>
+                )}
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-4">
-            {task.results.map((result, index) => (
+            {task.results.outputs.map((result: any, index: number) => (
               <div
                 key={index}
                 className="border border-border-primary rounded-lg p-4 hover:border-brand-primary transition-all"

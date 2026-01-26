@@ -17,6 +17,10 @@ test.describe('页面导航', () => {
     await expect(page.getByText('我的任务')).toBeVisible()
     await expect(page.getByText('素材库')).toBeVisible()
     await expect(page.getByText('模板市场')).toBeVisible()
+    await expect(page.getByText('音乐库')).toBeVisible()
+    await expect(page.getByText('AI模型')).toBeVisible()
+    await expect(page.getByText('数据分析')).toBeVisible()
+    await expect(page.getByText('订阅管理')).toBeVisible()
     await expect(page.getByText('设置')).toBeVisible()
   })
 

@@ -11,7 +11,7 @@ export function errorHandler(
   err: ApiError,
   req: Request,
   res: Response,
-  next: NextFunction
+  _next: NextFunction
 ) {
   // 记录错误
   logger.error('Error occurred:', {

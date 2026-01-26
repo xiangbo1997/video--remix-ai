@@ -1,37 +1,65 @@
 version: '3.8'
 
+# ==========================================
+# Video Remix AI - 生产环境配置
+# ==========================================
+
 services:
-  # MongoDB
+  # ==========================================
+  # 数据存储服务
+  # ==========================================
+
+  # MongoDB 数据库
   mongodb:
     image: mongo:7.0
     container_name: videoremix-mongodb-prod
     restart: always
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:-admin}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-password}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD}
       MONGO_INITDB_DATABASE: videoremix
-    ports:
-      - "27017:27017"
     volumes:
       - mongodb_data:/data/db
       - mongodb_config:/data/configdb
+      - ./scripts/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
     networks:
       - videoremix-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
 
-  # Redis
+  # Redis 缓存和任务队列
   redis:
-    image: redis:7-alpine
+    image: redis:7.2-alpine
     container_name: videoremix-redis-prod
     restart: always
-    command: redis-server --requirepass ${REDIS_PASSWORD:-redis123}
-    ports:
-      - "6379:6379"
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
     volumes:
       - redis_data:/data
     networks:
       - videoremix-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
 
-  # Backend API
+  # ==========================================
+  # 应用服务
+  # ==========================================
+
+  # 后端 API 服务
   backend:
     build:
       context: ./backend
@@ -41,61 +69,219 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      MONGODB_URI: mongodb://${MONGO_USERNAME:-admin}:${MONGO_PASSWORD:-password}@mongodb:27017/videoremix?authSource=admin
+      MONGODB_URI: mongodb://${MONGODB_USER:-admin}:${MONGODB_PASSWORD}@mongodb:27017/videoremix?authSource=admin
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis123}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
-    ports:
-      - "3000:3000"
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      VIDEO_PROCESSOR_URL: http://video-processor:8001
+      AI_SERVICE_URL: http://ai-service:8002
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://videoremix.ai}
+      # AI 服务配置
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      QWEN_API_KEY: ${QWEN_API_KEY}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # 存储配置
+      UPLOAD_DIR: /app/uploads
+      PROCESSED_DIR: /app/processed
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE:-2147483648}
+      # 监控
+      SENTRY_DSN: ${SENTRY_DSN}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
-      - mongodb
-      - redis
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     volumes:
-      - ./backend/uploads:/app/uploads
+      - uploads_data:/app/uploads
+      - processed_data:/app/processed
+      - ./logs/backend:/app/logs
     networks:
       - videoremix-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
 
-  # Frontend
+  # 视频处理服务
+  video-processor:
+    build:
+      context: ./video-processor
+      dockerfile: Dockerfile
+    container_name: videoremix-video-processor-prod
+    restart: always
+    environment:
+      ENVIRONMENT: production
+      PORT: 8001
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+      AI_SERVICE_URL: http://ai-service:8002
+      UPLOAD_DIR: /app/uploads
+      PROCESSED_DIR: /app/processed
+      FFMPEG_THREADS: ${FFMPEG_THREADS:-4}
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+      - processed_data:/app/processed
+      - ./logs/video-processor:/app/logs
+    networks:
+      - videoremix-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+
+  # Celery Worker - 异步任务处理
+  celery-worker:
+    build:
+      context: ./video-processor
+      dockerfile: Dockerfile
+    container_name: videoremix-celery-worker-prod
+    restart: always
+    command: celery -A tasks worker --loglevel=info --concurrency=${CELERY_CONCURRENCY:-2}
+    environment:
+      ENVIRONMENT: production
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/2
+      AI_SERVICE_URL: http://ai-service:8002
+      UPLOAD_DIR: /app/uploads
+      PROCESSED_DIR: /app/processed
+      USE_CELERY: "true"
+    depends_on:
+      redis:
+        condition: service_healthy
+      video-processor:
+        condition: service_started
+    volumes:
+      - uploads_data:/app/uploads
+      - processed_data:/app/processed
+      - ./logs/celery:/app/logs
+    networks:
+      - videoremix-network
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+      replicas: ${CELERY_WORKERS:-2}
+
+  # AI 服务
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: videoremix-ai-service-prod
+    restart: always
+    environment:
+      ENVIRONMENT: production
+      PORT: 8002
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      QWEN_API_KEY: ${QWEN_API_KEY}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      - ./logs/ai-service:/app/logs
+    networks:
+      - videoremix-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # 前端服务
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-/api/v1}
-        VITE_WS_URL: ${VITE_WS_URL:-http://localhost:3000}
+        VITE_WS_URL: ${VITE_WS_URL}
     container_name: videoremix-frontend-prod
     restart: always
-    ports:
-      - "80:80"
     depends_on:
       - backend
     networks:
       - videoremix-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
-  # Nginx (可选，用于反向代理)
+  # ==========================================
+  # 反向代理和负载均衡
+  # ==========================================
+
+  # Nginx 反向代理
   nginx:
     image: nginx:alpine
     container_name: videoremix-nginx-prod
     restart: always
     ports:
+      - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./docker/nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - ./docker/nginx/ssl:/etc/nginx/ssl:ro
+      - ./logs/nginx:/var/log/nginx
+      - uploads_data:/app/uploads:ro
+      - processed_data:/app/processed:ro
     depends_on:
       - frontend
       - backend
     networks:
       - videoremix-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
+# ==========================================
+# 数据卷
+# ==========================================
 volumes:
   mongodb_data:
+    driver: local
   mongodb_config:
+    driver: local
   redis_data:
+    driver: local
+  uploads_data:
+    driver: local
+  processed_data:
+    driver: local
 
+# ==========================================
+# 网络
+# ==========================================
 networks:
   videoremix-network:
     driver: bridge

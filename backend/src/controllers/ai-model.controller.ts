@@ -121,14 +121,14 @@ export const createAIModel = async (req: Request, res: Response) => {
 
     logger.info(`AI model created: ${model._id}`)
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       data: model,
       message: 'AI模型创建成功',
     })
   } catch (error: any) {
     logger.error('Create AI model failed:', error)
-    res.status(error.statusCode || 500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       error: {
         code: error.code || 'SERVER_ERROR',
@@ -376,7 +376,7 @@ export const testConnection = async (req: Request, res: Response) => {
 /**
  * 获取支持的AI提供商列表
  */
-export const getProviders = async (req: Request, res: Response) => {
+export const getProviders = async (_req: Request, res: Response) => {
   try {
     const providers = [
       {

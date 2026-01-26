@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { videoService, Video, ClipSegment } from '@/services/video.service'
 import { taskService } from '@/services/task.service'
+import { templateService, Template } from '@/services/template.service'
 import AIModelSelector from '@/components/AIModelSelector'
 import CostEstimator from '@/components/CostEstimator'
 import ClipPreview from '@/components/ClipPreview'
@@ -17,6 +18,17 @@ export default function CreateTask() {
     aiModelId: '',
     aiProvider: '',
     maxDuration: 60,
+    // 语音分析配置
+    speechAnalysisEnabled: false,
+    speechAnalysisConfig: {
+      provider: 'openai' as 'openai' | 'local',
+      language: 'zh',
+      generateSubtitles: true,
+      highlightFromSpeech: true,
+    },
+    // 防侵权配置
+    antiCopyrightEnabled: true,
+    antiCopyrightStrength: 'medium' as 'low' | 'medium' | 'high',
   })
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null)
   const [selectedClips, setSelectedClips] = useState<ClipSegment[]>([])
@@ -25,15 +37,80 @@ export default function CreateTask() {
   const [submitting, setSubmitting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // 从URL参数获取videoId
+  // 模板相关状态
+  const [featuredTemplates, setFeaturedTemplates] = useState<Template[]>([])
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
+  const [loadingTemplates, setLoadingTemplates] = useState(false)
+
+  // 从URL参数获取videoId或templateId
   useEffect(() => {
     const videoId = searchParams.get('videoId')
+    const templateId = searchParams.get('templateId')
+
     if (videoId) {
       setFormData(prev => ({ ...prev, videoId }))
-      // 加载视频信息
       loadVideoInfo(videoId)
     }
+
+    if (templateId) {
+      loadAndApplyTemplate(templateId)
+    }
+
+    // 加载推荐模板
+    loadFeaturedTemplates()
   }, [searchParams])
+
+  const loadFeaturedTemplates = async () => {
+    setLoadingTemplates(true)
+    try {
+      const templates = await templateService.getFeaturedTemplates()
+      setFeaturedTemplates(templates)
+    } catch (error) {
+      console.error('Failed to load featured templates:', error)
+    } finally {
+      setLoadingTemplates(false)
+    }
+  }
+
+  const loadAndApplyTemplate = async (templateId: string) => {
+    try {
+      const result = await templateService.useTemplate(templateId)
+      const template = await templateService.getTemplate(templateId)
+      setSelectedTemplate(template)
+
+      // 应用模板配置
+      setFormData(prev => ({
+        ...prev,
+        contentType: result.category,
+        outputRatios: result.config.outputRatios || ['9:16'],
+        maxDuration: result.config.maxDuration || 60,
+      }))
+    } catch (error) {
+      console.error('Failed to apply template:', error)
+    }
+  }
+
+  const handleApplyTemplate = async (template: Template) => {
+    try {
+      const result = await templateService.useTemplate(template._id)
+      setSelectedTemplate(template)
+
+      // 应用模板配置
+      setFormData(prev => ({
+        ...prev,
+        contentType: result.category,
+        outputRatios: result.config.outputRatios || ['9:16'],
+        maxDuration: result.config.maxDuration || 60,
+      }))
+
+      // 如果已选择视频，跳转到步骤2
+      if (formData.videoId) {
+        setStep(2)
+      }
+    } catch (error: any) {
+      alert(error.message || '应用模板失败')
+    }
+  }
 
   const loadVideoInfo = async (videoId: string) => {
     try {
@@ -143,6 +220,12 @@ export default function CreateTask() {
           aiModelId: formData.aiModelId,
           aiProvider: formData.aiProvider,
           subtitleEnabled: true,
+          // 语音分析配置
+          speechAnalysisEnabled: formData.speechAnalysisEnabled,
+          speechAnalysisConfig: formData.speechAnalysisEnabled ? formData.speechAnalysisConfig : undefined,
+          // 防侵权配置
+          antiCopyrightEnabled: formData.antiCopyrightEnabled,
+          antiCopyrightStrength: formData.antiCopyrightStrength,
           // 传递选中的精彩片段
           selectedClips: selectedClips.map(clip => ({
             startTime: clip.startTime,
@@ -287,6 +370,64 @@ export default function CreateTask() {
             <div className="bg-bg-primary rounded-lg p-4 text-text-secondary text-sm">
               💡 支持的格式：MP4, MOV, AVI, MKV | 最大文件大小：2GB
             </div>
+
+            {/* 快速模板选择 */}
+            {featuredTemplates.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-text-primary font-medium mb-3">快速使用模板</h3>
+                <div className="grid grid-cols-3 gap-3">
+                  {featuredTemplates.slice(0, 3).map((template) => (
+                    <div
+                      key={template._id}
+                      onClick={() => handleApplyTemplate(template)}
+                      className={`border rounded-lg p-3 cursor-pointer transition-all ${
+                        selectedTemplate?._id === template._id
+                          ? 'border-brand-primary bg-brand-primary/10'
+                          : 'border-border-primary hover:border-brand-primary/50'
+                      }`}
+                    >
+                      <div className="text-2xl mb-2">{
+                        template.category === 'game' ? '🎮' :
+                        template.category === 'movie' ? '🎬' :
+                        template.category === 'tutorial' ? '📚' :
+                        template.category === 'entertainment' ? '🎉' :
+                        template.category === 'music' ? '🎵' :
+                        template.category === 'vlog' ? '📹' : '📁'
+                      }</div>
+                      <div className="text-text-primary font-medium text-sm truncate">{template.name}</div>
+                      <div className="text-text-secondary text-xs flex items-center gap-2 mt-1">
+                        <span>⭐ {template.stats.rating.toFixed(1)}</span>
+                        <span>•</span>
+                        <span>{template.stats.usageCount} 次使用</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <Link
+                  to="/templates"
+                  className="block mt-3 text-center text-brand-primary hover:text-brand-secondary text-sm"
+                >
+                  查看更多模板 →
+                </Link>
+              </div>
+            )}
+
+            {selectedTemplate && (
+              <div className="mt-4 p-4 bg-brand-primary/10 border border-brand-primary/30 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-brand-primary">✓</span>
+                    <span className="text-text-primary">已选择模板：{selectedTemplate.name}</span>
+                  </div>
+                  <button
+                    onClick={() => setSelectedTemplate(null)}
+                    className="text-text-secondary hover:text-text-primary"
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -377,6 +518,201 @@ export default function CreateTask() {
                 />
               </div>
             )}
+
+            {/* 语音分析设置 */}
+            <div className="mb-6">
+              <label className="block text-text-primary font-medium mb-3">
+                语音分析 <span className="text-brand-primary text-sm font-normal">(智能识别精彩片段)</span>
+              </label>
+              <div className="bg-bg-primary rounded-lg p-4 border border-border-primary">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center space-x-3">
+                    <span className="text-2xl">🎙️</span>
+                    <div>
+                      <div className="text-text-primary font-medium">启用语音分析</div>
+                      <div className="text-text-secondary text-sm">提取音频 → 转文字 → AI分析内容 → 识别精彩片段</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, speechAnalysisEnabled: !formData.speechAnalysisEnabled })}
+                    className={`relative w-14 h-7 rounded-full transition-colors ${
+                      formData.speechAnalysisEnabled ? 'bg-brand-primary' : 'bg-bg-tertiary'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                        formData.speechAnalysisEnabled ? 'translate-x-8' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {formData.speechAnalysisEnabled && (
+                  <div className="pt-4 border-t border-border-primary space-y-4">
+                    {/* 语言选择 */}
+                    <div>
+                      <div className="text-text-primary text-sm font-medium mb-2">语言</div>
+                      <div className="grid grid-cols-3 gap-3">
+                        {[
+                          { value: 'zh', label: '中文', icon: '🇨🇳' },
+                          { value: 'en', label: '英文', icon: '🇺🇸' },
+                          { value: '', label: '自动识别', icon: '🌐' },
+                        ].map((lang) => (
+                          <div
+                            key={lang.value}
+                            onClick={() => setFormData({
+                              ...formData,
+                              speechAnalysisConfig: { ...formData.speechAnalysisConfig, language: lang.value }
+                            })}
+                            className={`border rounded-lg p-2 cursor-pointer transition-all text-center ${
+                              formData.speechAnalysisConfig.language === lang.value
+                                ? 'border-brand-primary bg-brand-primary/10'
+                                : 'border-border-primary hover:border-brand-primary/50'
+                            }`}
+                          >
+                            <span className="text-xl">{lang.icon}</span>
+                            <div className="text-text-primary text-sm mt-1">{lang.label}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 选项开关 */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span>📝</span>
+                          <span className="text-text-primary text-sm">生成字幕文件</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({
+                            ...formData,
+                            speechAnalysisConfig: { ...formData.speechAnalysisConfig, generateSubtitles: !formData.speechAnalysisConfig.generateSubtitles }
+                          })}
+                          className={`relative w-10 h-5 rounded-full transition-colors ${
+                            formData.speechAnalysisConfig.generateSubtitles ? 'bg-brand-primary' : 'bg-bg-tertiary'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                              formData.speechAnalysisConfig.generateSubtitles ? 'translate-x-5' : 'translate-x-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span>✨</span>
+                          <span className="text-text-primary text-sm">基于语音内容识别精彩片段</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({
+                            ...formData,
+                            speechAnalysisConfig: { ...formData.speechAnalysisConfig, highlightFromSpeech: !formData.speechAnalysisConfig.highlightFromSpeech }
+                          })}
+                          className={`relative w-10 h-5 rounded-full transition-colors ${
+                            formData.speechAnalysisConfig.highlightFromSpeech ? 'bg-brand-primary' : 'bg-bg-tertiary'
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-transform ${
+                              formData.speechAnalysisConfig.highlightFromSpeech ? 'translate-x-5' : 'translate-x-0.5'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-bg-tertiary rounded-lg">
+                      <div className="text-text-secondary text-xs">
+                        <div className="font-medium text-text-primary mb-1">💡 语音分析功能说明：</div>
+                        <ul className="space-y-1">
+                          <li>• 自动提取视频音频并转为文字</li>
+                          <li>• AI 分析文字内容，识别关键时刻</li>
+                          <li>• 基于语义理解找出精彩、搞笑、重要的片段</li>
+                          <li>• 可自动生成 SRT 字幕文件</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 防侵权设置 */}
+            <div className="mb-6">
+              <label className="block text-text-primary font-medium mb-3">
+                防侵权保护 <span className="text-accent-success text-sm font-normal">(推荐开启)</span>
+              </label>
+              <div className="bg-bg-primary rounded-lg p-4 border border-border-primary">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center space-x-3">
+                    <span className="text-2xl">🛡️</span>
+                    <div>
+                      <div className="text-text-primary font-medium">启用防侵权处理</div>
+                      <div className="text-text-secondary text-sm">自动对视频进行变换，规避平台内容检测</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, antiCopyrightEnabled: !formData.antiCopyrightEnabled })}
+                    className={`relative w-14 h-7 rounded-full transition-colors ${
+                      formData.antiCopyrightEnabled ? 'bg-accent-success' : 'bg-bg-tertiary'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                        formData.antiCopyrightEnabled ? 'translate-x-8' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {formData.antiCopyrightEnabled && (
+                  <div className="pt-4 border-t border-border-primary">
+                    <div className="text-text-primary text-sm font-medium mb-3">保护强度</div>
+                    <div className="grid grid-cols-3 gap-3">
+                      {[
+                        { value: 'low', label: '轻度', icon: '🔒', desc: '轻微变换，保持原貌' },
+                        { value: 'medium', label: '中度', icon: '🔐', desc: '平衡变换，推荐使用' },
+                        { value: 'high', label: '强力', icon: '🛡️', desc: '大幅变换，最强保护' },
+                      ].map((level) => (
+                        <div
+                          key={level.value}
+                          onClick={() => setFormData({ ...formData, antiCopyrightStrength: level.value as 'low' | 'medium' | 'high' })}
+                          className={`border rounded-lg p-3 cursor-pointer transition-all text-center ${
+                            formData.antiCopyrightStrength === level.value
+                              ? 'border-accent-success bg-accent-success/10'
+                              : 'border-border-primary hover:border-accent-success/50'
+                          }`}
+                        >
+                          <div className="text-2xl mb-1">{level.icon}</div>
+                          <div className="text-text-primary font-medium text-sm">{level.label}</div>
+                          <div className="text-text-secondary text-xs">{level.desc}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 p-3 bg-bg-tertiary rounded-lg">
+                      <div className="text-text-secondary text-xs">
+                        <div className="font-medium text-text-primary mb-1">防侵权处理包括：</div>
+                        <ul className="space-y-1">
+                          <li>• 画面镜像/旋转/缩放变换</li>
+                          <li>• 播放速度微调 (±3%-12%)</li>
+                          <li>• 色调/饱和度/亮度调整</li>
+                          <li>• 音频变调处理</li>
+                          <li>• 暗角/边框效果</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -449,6 +785,18 @@ export default function CreateTask() {
                   </span>
                 </div>
               )}
+              <div className="flex justify-between py-3 border-b border-border-primary">
+                <span className="text-text-secondary">语音分析</span>
+                <span className={`font-semibold ${formData.speechAnalysisEnabled ? 'text-brand-primary' : 'text-text-secondary'}`}>
+                  {formData.speechAnalysisEnabled ? `已启用 (${formData.speechAnalysisConfig.language === 'zh' ? '中文' : formData.speechAnalysisConfig.language === 'en' ? '英文' : '自动识别'})` : '未启用'}
+                </span>
+              </div>
+              <div className="flex justify-between py-3 border-b border-border-primary">
+                <span className="text-text-secondary">防侵权保护</span>
+                <span className={`font-semibold ${formData.antiCopyrightEnabled ? 'text-accent-success' : 'text-text-secondary'}`}>
+                  {formData.antiCopyrightEnabled ? `已启用 (${formData.antiCopyrightStrength === 'low' ? '轻度' : formData.antiCopyrightStrength === 'medium' ? '中度' : '强力'})` : '未启用'}
+                </span>
+              </div>
             </div>
 
             {/* 选中的片段预览 */}

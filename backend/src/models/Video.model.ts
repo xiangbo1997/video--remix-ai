@@ -4,6 +4,7 @@ export interface IVideo extends Document {
   userId: Types.ObjectId
   filename: string
   originalFilename: string
+  name?: string              // 用户自定义名称
   filePath: string
   fileSize: number
   duration: number
@@ -50,6 +51,9 @@ const videoSchema = new Schema<IVideo>(
     originalFilename: {
       type: String,
       required: true,
+    },
+    name: {
+      type: String,
     },
     filePath: {
       type: String,

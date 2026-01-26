@@ -299,7 +299,7 @@ export class FFmpegService {
 
     // 先合并所有片段
     const mergedFilename = `temp_merged_${Date.now()}.mp4`
-    const mergedPath = await this.mergeVideos(clipPaths, mergedFilename)
+    const mergedPath = await this.mergeClips(clipPaths, mergedFilename)
 
     // 然后应用比例转换
     const outputPath = await this.processVideo(mergedPath, outputFilename, options, onProgress)
@@ -345,7 +345,7 @@ export class FFmpegService {
     inputPath: string,
     threshold: number = 0.3
   ): Promise<SceneChange[]> {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve, _reject) => {
       const sceneChanges: SceneChange[] = []
 
       // 使用ffprobe配合select滤镜检测场景变化
@@ -434,7 +434,7 @@ export class FFmpegService {
     segmentDuration: number = 5,
     peakThreshold: number = -20
   ): Promise<AudioPeak[]> {
-    return new Promise(async (resolve, reject) => {
+    return new Promise(async (resolve, _reject) => {
       try {
         // 首先获取视频时长
         const metadata = await this.getMetadata(inputPath)
@@ -651,6 +651,195 @@ export class FFmpegService {
     } catch (error) {
       logger.warn('Failed to cleanup frames directory:', error)
     }
+  }
+
+  /**
+   * 从视频中提取音频
+   * @param inputPath 输入视频路径
+   * @param outputFilename 输出音频文件名（可选，默认生成）
+   * @param format 音频格式 (mp3, wav, aac)
+   */
+  async extractAudio(
+    inputPath: string,
+    outputFilename?: string,
+    format: 'mp3' | 'wav' | 'aac' = 'mp3'
+  ): Promise<string> {
+    const audioDir = path.join(this.outputDir, 'audio')
+    await mkdir(audioDir, { recursive: true })
+
+    const filename = outputFilename || `audio_${Date.now()}.${format}`
+    const outputPath = path.join(audioDir, filename)
+
+    return new Promise((resolve, reject) => {
+      let command = ffmpeg(inputPath)
+        .noVideo()
+        .audioCodec(format === 'mp3' ? 'libmp3lame' : format === 'wav' ? 'pcm_s16le' : 'aac')
+
+      if (format === 'mp3') {
+        command = command.audioBitrate('192k')
+      } else if (format === 'wav') {
+        command = command.audioFrequency(16000).audioChannels(1) // Whisper 推荐格式
+      }
+
+      command
+        .on('start', (cmd) => {
+          logger.info(`Extracting audio: ${cmd}`)
+        })
+        .on('end', () => {
+          logger.info(`Audio extracted: ${outputPath}`)
+          resolve(outputPath)
+        })
+        .on('error', (err) => {
+          logger.error('Audio extraction error:', err)
+          reject(err)
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
+   * 将音频与视频合并
+   * @param videoPath 视频路径
+   * @param audioPath 音频路径
+   * @param outputFilename 输出文件名
+   * @param options 合并选项
+   */
+  async mergeAudioWithVideo(
+    videoPath: string,
+    audioPath: string,
+    outputFilename: string,
+    options: {
+      replaceAudio?: boolean      // 是否替换原音频（默认 false，混合）
+      audioVolume?: number        // 新音频音量 (0-2, 1=原始)
+      originalVolume?: number     // 原音频音量 (0-2, 1=原始)
+    } = {}
+  ): Promise<string> {
+    const { replaceAudio = false, audioVolume = 1, originalVolume = 0.3 } = options
+    const outputPath = path.join(this.outputDir, 'videos', outputFilename)
+
+    return new Promise((resolve, reject) => {
+      let command = ffmpeg()
+        .input(videoPath)
+        .input(audioPath)
+
+      if (replaceAudio) {
+        // 替换原音频
+        command = command
+          .outputOptions([
+            '-map', '0:v',
+            '-map', '1:a',
+            '-c:v', 'copy',
+            '-c:a', 'aac',
+            '-shortest'
+          ])
+      } else {
+        // 混合音频
+        command = command
+          .complexFilter([
+            `[0:a]volume=${originalVolume}[a1]`,
+            `[1:a]volume=${audioVolume}[a2]`,
+            `[a1][a2]amix=inputs=2:duration=first[aout]`
+          ])
+          .outputOptions([
+            '-map', '0:v',
+            '-map', '[aout]',
+            '-c:v', 'copy',
+            '-c:a', 'aac'
+          ])
+      }
+
+      command
+        .on('start', (cmd) => {
+          logger.info(`Merging audio with video: ${cmd}`)
+        })
+        .on('end', () => {
+          logger.info(`Audio merged: ${outputPath}`)
+          resolve(outputPath)
+        })
+        .on('error', (err) => {
+          logger.error('Audio merge error:', err)
+          reject(err)
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
+   * 添加字幕到视频
+   * @param videoPath 视频路径
+   * @param subtitles 字幕数组
+   * @param outputFilename 输出文件名
+   * @param style 字幕样式
+   */
+  async addSubtitlesToVideo(
+    videoPath: string,
+    subtitles: Array<{ startTime: number; endTime: number; text: string }>,
+    outputFilename: string,
+    style: {
+      fontSize?: number
+      fontColor?: string
+      backgroundColor?: string
+      position?: 'top' | 'center' | 'bottom'
+    } = {}
+  ): Promise<string> {
+    const outputPath = path.join(this.outputDir, 'videos', outputFilename)
+    const srtPath = path.join(this.outputDir, 'temp', `${Date.now()}.srt`)
+
+    await mkdir(path.dirname(srtPath), { recursive: true })
+
+    // 生成 SRT 格式字幕文件
+    const srtContent = subtitles.map((sub, index) => {
+      const formatTime = (seconds: number) => {
+        const h = Math.floor(seconds / 3600)
+        const m = Math.floor((seconds % 3600) / 60)
+        const s = Math.floor(seconds % 60)
+        const ms = Math.floor((seconds % 1) * 1000)
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`
+      }
+      return `${index + 1}\n${formatTime(sub.startTime)} --> ${formatTime(sub.endTime)}\n${sub.text}\n`
+    }).join('\n')
+
+    await fs.promises.writeFile(srtPath, srtContent, 'utf-8')
+
+    const { fontSize = 24, fontColor = 'white', position = 'bottom' } = style
+
+    return new Promise((resolve, reject) => {
+      ffmpeg(videoPath)
+        .outputOptions([
+          '-vf', `subtitles=${srtPath}:force_style='FontSize=${fontSize},PrimaryColour=&H${this.colorToASS(fontColor)},MarginV=${position === 'bottom' ? 50 : 20}'`,
+        ])
+        .videoCodec('libx264')
+        .audioCodec('copy')
+        .on('start', (cmd) => {
+          logger.info(`Adding subtitles: ${cmd}`)
+        })
+        .on('end', async () => {
+          await unlink(srtPath).catch(() => {})
+          logger.info(`Subtitles added: ${outputPath}`)
+          resolve(outputPath)
+        })
+        .on('error', async (err) => {
+          await unlink(srtPath).catch(() => {})
+          logger.error('Subtitle error:', err)
+          reject(err)
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
+   * 颜色转换为 ASS 格式
+   */
+  private colorToASS(color: string): string {
+    const colors: Record<string, string> = {
+      white: 'FFFFFF',
+      black: '000000',
+      red: '0000FF',
+      green: '00FF00',
+      blue: 'FF0000',
+      yellow: '00FFFF',
+    }
+    return colors[color.toLowerCase()] || 'FFFFFF'
   }
 }
 

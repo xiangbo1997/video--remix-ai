@@ -72,41 +72,47 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 app.use(morgan('combined', { stream: { write: (message) => logger.info(message.trim()) } }))
 
 // Health check
-app.get('/health', (req, res) => {
+app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() })
 })
 
 // 输出文件路由 - 视频和缩略图
-app.get('/api/v1/outputs/:type/:filename', (req, res) => {
+app.get('/api/v1/outputs/:type/:filename', (req, res): void => {
   const { type, filename } = req.params
   const isDownload = req.query.download === 'true'
-  
+
   const filePath = path.join(__dirname, '../outputs', type, filename)
-  
+
   // 检查文件是否存在
   if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ 
+    res.status(404).json({
       error: '文件不存在',
-      path: filePath 
+      path: filePath
     })
+    return
   }
-  
+
   // 设置响应头
   if (isDownload) {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
   }
-  
+
   // 设置Content-Type
   if (type === 'videos') {
     res.setHeader('Content-Type', 'video/mp4')
   } else if (type === 'thumbnails') {
     res.setHeader('Content-Type', 'image/jpeg')
   }
-  
+
   // 流式传输文件
   const stream = fs.createReadStream(filePath)
   stream.pipe(res)
 })
+
+// 下载ZIP文件路由（批量打包下载）
+import { downloadFile } from './controllers/task.controller'
+import { authMiddleware } from './middleware/auth.middleware'
+app.get('/api/v1/downloads/:filename', authMiddleware, downloadFile)
 
 // API Routes
 app.use('/api/v1/auth', authRoutes)

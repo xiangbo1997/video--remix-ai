@@ -84,11 +84,11 @@ export default function AIModels() {
 
   const fetchProviders = async () => {
     try {
-      const response = await api.get('/ai-models/providers')
+      const response = await api.get('/ai-models/providers') as unknown as { success?: boolean; data?: Provider[] }
       if (response.success && Array.isArray(response.data)) {
         setProviders(response.data)
       } else {
-        console.error('Invalid providers data:', response.data)
+        console.error('Invalid providers data:', response)
         // 设置默认提供商列表
         setDefaultProviders()
       }
@@ -195,15 +195,15 @@ export default function AIModels() {
   const handleTest = async (id: string) => {
     setTesting(id)
     try {
-      const response = await api.post(`/ai-models/${id}/test`)
+      const response = await api.post(`/ai-models/${id}/test`) as unknown as { success?: boolean; message?: string }
       if (response.success) {
         alert('连接测试成功！')
         fetchModels()
       } else {
-        alert('连接测试失败：' + response.data.data.message)
+        alert('连接测试失败：' + (response.message || '未知错误'))
       }
     } catch (error: any) {
-      alert(error.response?.data?.error?.message || '测试失败')
+      alert(error.message || '测试失败')
     } finally {
       setTesting(null)
     }
@@ -269,10 +269,10 @@ export default function AIModels() {
         baseUrl: formData.baseUrl,
       }
 
-      const response = await api.post('/ai-models/test-connection', testConfig)
-      
+      const response = await api.post('/ai-models/test-connection', testConfig) as unknown as { success?: boolean; message?: string }
+
       if (response.success) {
-        setTestResult({ success: true, message: '连接测试成功！模型可以正常使用' })
+        setTestResult({ success: true, message: response.message || '连接测试成功！模型可以正常使用' })
       } else {
         setTestResult({ success: false, message: response.message || '连接测试失败' })
       }

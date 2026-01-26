@@ -1,10 +1,14 @@
 """
 任务处理路由
 提供视频处理任务的提交、状态查询、取消等 API 端点
+支持两种模式：
+1. BackgroundTasks 模式（默认，适合开发环境）
+2. Celery 模式（生产环境，需要启动 Celery Worker）
 """
 import asyncio
-from typing import Dict, Any
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+import os
+from typing import Dict, Any, Optional
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Query
 from loguru import logger
 import httpx
 
@@ -21,6 +25,19 @@ from models.schemas import (
 )
 from services.ffmpeg_service import ffmpeg_service
 from services.clip_analyzer_service import clip_analyzer_service
+
+# 尝试导入 Celery 任务（可选）
+try:
+    from tasks import process_video_task as celery_process_task
+    from celery_app import celery_app
+    CELERY_AVAILABLE = True
+    logger.info("Celery tasks loaded successfully")
+except ImportError:
+    CELERY_AVAILABLE = False
+    logger.warning("Celery not available, using BackgroundTasks mode")
+
+# 是否使用 Celery（可通过环境变量控制）
+USE_CELERY = os.getenv("USE_CELERY", "false").lower() == "true" and CELERY_AVAILABLE
 
 router = APIRouter()
 
@@ -251,11 +268,16 @@ async def notify_callback(
 @router.post("/process", response_model=ProcessVideoResponse)
 async def process_video(
     request: ProcessVideoRequest,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    use_celery: bool = Query(default=None, description="强制使用 Celery 模式")
 ):
     """
     提交视频处理任务
     任务将在后台异步执行
+
+    支持两种执行模式：
+    - BackgroundTasks: 适合开发环境，任务在 FastAPI 进程内执行
+    - Celery: 适合生产环境，任务由独立的 Worker 进程执行
     """
     try:
         task_id = request.task_id
@@ -281,21 +303,36 @@ async def process_video(
             "error": None
         }
 
-        # 启动后台任务
-        background_tasks.add_task(
-            process_video_task,
-            task_id,
-            request.video_path,
-            request.config.model_dump(),
-            request.callback_url
-        )
+        # 决定使用哪种模式
+        should_use_celery = use_celery if use_celery is not None else USE_CELERY
 
-        logger.info(f"Task {task_id} submitted")
+        if should_use_celery and CELERY_AVAILABLE:
+            # 使用 Celery 异步任务
+            celery_task = celery_process_task.delay(
+                task_id,
+                request.video_path,
+                request.config.model_dump(),
+                request.callback_url
+            )
+            task_store[task_id]["celery_task_id"] = celery_task.id
+            logger.info(f"Task {task_id} submitted to Celery (celery_id: {celery_task.id})")
+            message = "Task submitted to Celery worker"
+        else:
+            # 使用 FastAPI BackgroundTasks
+            background_tasks.add_task(
+                process_video_task,
+                task_id,
+                request.video_path,
+                request.config.model_dump(),
+                request.callback_url
+            )
+            logger.info(f"Task {task_id} submitted to BackgroundTasks")
+            message = "Task submitted successfully"
 
         return ProcessVideoResponse(
             task_id=task_id,
             status=TaskStatus.PENDING,
-            message="Task submitted successfully"
+            message=message
         )
 
     except HTTPException:

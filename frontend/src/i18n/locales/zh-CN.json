@@ -1,0 +1,254 @@
+{
+  "common": {
+    "loading": "加载中...",
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "create": "创建",
+    "search": "搜索",
+    "filter": "筛选",
+    "all": "全部",
+    "confirm": "确认",
+    "back": "返回",
+    "next": "下一步",
+    "previous": "上一步",
+    "submit": "提交",
+    "upload": "上传",
+    "download": "下载",
+    "refresh": "刷新",
+    "close": "关闭",
+    "yes": "是",
+    "no": "否",
+    "success": "成功",
+    "error": "错误",
+    "warning": "警告",
+    "info": "信息"
+  },
+  "nav": {
+    "dashboard": "仪表盘",
+    "createTask": "创建任务",
+    "myTasks": "我的任务",
+    "library": "素材库",
+    "templates": "模板市场",
+    "music": "音乐库",
+    "aiModels": "AI模型",
+    "analytics": "数据分析",
+    "subscription": "订阅管理",
+    "settings": "设置",
+    "profile": "个人资料",
+    "logout": "退出登录"
+  },
+  "auth": {
+    "login": "登录",
+    "register": "注册",
+    "email": "邮箱",
+    "password": "密码",
+    "confirmPassword": "确认密码",
+    "username": "用户名",
+    "forgotPassword": "忘记密码？",
+    "noAccount": "还没有账号？",
+    "hasAccount": "已有账号？",
+    "loginSuccess": "登录成功",
+    "loginFailed": "登录失败",
+    "registerSuccess": "注册成功",
+    "registerFailed": "注册失败",
+    "invalidCredentials": "邮箱或密码错误"
+  },
+  "dashboard": {
+    "title": "仪表盘",
+    "welcome": "欢迎回来",
+    "recentTasks": "最近任务",
+    "quickActions": "快速操作",
+    "statistics": "统计数据",
+    "totalTasks": "总任务数",
+    "completedTasks": "已完成",
+    "processingTasks": "处理中",
+    "failedTasks": "失败"
+  },
+  "tasks": {
+    "title": "我的任务",
+    "create": "创建任务",
+    "taskName": "任务名称",
+    "status": "状态",
+    "progress": "进度",
+    "createdAt": "创建时间",
+    "actions": "操作",
+    "pending": "等待中",
+    "processing": "处理中",
+    "completed": "已完成",
+    "failed": "失败",
+    "cancelled": "已取消",
+    "noTasks": "暂无任务",
+    "viewDetails": "查看详情",
+    "retry": "重试",
+    "cancel": "取消任务"
+  },
+  "createTask": {
+    "title": "创建任务",
+    "step1": "选择素材",
+    "step2": "选择模板",
+    "step3": "配置参数",
+    "step4": "确认创建",
+    "selectVideo": "选择视频",
+    "selectTemplate": "选择模板",
+    "configureParams": "配置参数",
+    "createSuccess": "任务创建成功",
+    "createFailed": "任务创建失败"
+  },
+  "library": {
+    "title": "素材库",
+    "uploadVideo": "上传视频",
+    "videos": "视频",
+    "images": "图片",
+    "audio": "音频",
+    "noFiles": "暂无文件",
+    "uploadSuccess": "上传成功",
+    "uploadFailed": "上传失败",
+    "deleteConfirm": "确定要删除这个文件吗？"
+  },
+  "templates": {
+    "title": "模板市场",
+    "search": "搜索模板...",
+    "categories": "分类",
+    "popular": "热门",
+    "recent": "最新",
+    "free": "免费",
+    "premium": "付费",
+    "useTemplate": "使用模板",
+    "preview": "预览",
+    "noTemplates": "暂无模板"
+  },
+  "music": {
+    "title": "音乐库",
+    "search": "搜索音乐...",
+    "categories": {
+      "all": "全部",
+      "pop": "流行",
+      "electronic": "电子",
+      "classical": "古典",
+      "rock": "摇滚",
+      "jazz": "爵士",
+      "ambient": "氛围"
+    },
+    "play": "播放",
+    "pause": "暂停",
+    "addToProject": "添加到项目",
+    "uploadMusic": "上传音乐",
+    "noMusic": "暂无音乐"
+  },
+  "aiModels": {
+    "title": "AI模型",
+    "subtitle": "管理和配置您的AI服务",
+    "provider": "服务商",
+    "model": "模型",
+    "status": "状态",
+    "connected": "已连接",
+    "disconnected": "未连接",
+    "testConnection": "测试连接",
+    "configure": "配置",
+    "apiKey": "API密钥",
+    "baseUrl": "基础URL"
+  },
+  "analytics": {
+    "title": "数据分析",
+    "subtitle": "查看您的使用统计和趋势",
+    "timeRange": {
+      "7days": "7天",
+      "30days": "30天",
+      "90days": "90天"
+    },
+    "totalTasks": "总任务数",
+    "completionRate": "完成率",
+    "totalDuration": "视频总时长",
+    "storageUsed": "存储使用",
+    "taskTrend": "任务趋势",
+    "statusDistribution": "任务状态分布",
+    "aiUsage": "AI 使用统计",
+    "totalTokens": "总 Token 使用",
+    "totalCost": "总费用",
+    "quickActions": "快速操作",
+    "exportReport": "导出报告",
+    "cleanStorage": "清理存储",
+    "quotaSettings": "配额设置"
+  },
+  "subscription": {
+    "title": "订阅管理",
+    "subtitle": "选择适合您的套餐",
+    "billingCycle": {
+      "monthly": "月付",
+      "yearly": "年付",
+      "savePercent": "省 {{percent}}%"
+    },
+    "plans": {
+      "free": {
+        "name": "免费版",
+        "description": "适合个人尝试"
+      },
+      "basic": {
+        "name": "基础版",
+        "description": "适合个人创作者"
+      },
+      "pro": {
+        "name": "专业版",
+        "description": "适合专业团队"
+      },
+      "enterprise": {
+        "name": "企业版",
+        "description": "适合大型企业"
+      }
+    },
+    "features": {
+      "monthlyTasks": "月度任务",
+      "storage": "存储空间",
+      "watermarkFree": "无水印导出",
+      "priorityProcessing": "优先处理",
+      "customTemplates": "自定义模板",
+      "apiAccess": "API 访问"
+    },
+    "currentPlan": "当前套餐",
+    "upgrade": "升级",
+    "downgrade": "降级",
+    "contactSales": "联系销售",
+    "faq": "常见问题"
+  },
+  "profile": {
+    "title": "个人资料",
+    "editProfile": "编辑资料",
+    "saveChanges": "保存更改",
+    "statistics": {
+      "totalTasks": "总任务",
+      "totalVideos": "视频数",
+      "completionRate": "完成率",
+      "storageUsed": "已用存储"
+    },
+    "subscriptionInfo": "订阅信息",
+    "featurePermissions": "功能权限",
+    "accountInfo": "账户信息",
+    "accountId": "账户ID",
+    "registeredAt": "注册时间",
+    "lastLogin": "最后登录",
+    "dangerZone": "危险操作",
+    "exportData": "导出数据",
+    "deleteAccount": "注销账户"
+  },
+  "settings": {
+    "title": "设置",
+    "general": "通用设置",
+    "language": "语言",
+    "theme": "主题",
+    "notifications": "通知设置",
+    "security": "安全设置",
+    "changePassword": "修改密码",
+    "twoFactor": "两步验证",
+    "apiKeys": "API密钥管理"
+  },
+  "errors": {
+    "networkError": "网络错误，请检查您的网络连接",
+    "serverError": "服务器错误，请稍后重试",
+    "unauthorized": "未授权，请重新登录",
+    "forbidden": "没有权限执行此操作",
+    "notFound": "资源不存在",
+    "validationError": "输入验证失败"
+  }
+}

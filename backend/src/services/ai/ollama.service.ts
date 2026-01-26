@@ -62,7 +62,7 @@ export class OllamaService implements IAIService {
 
   async analyzeVideo(
     videoPath: string,
-    options?: { extractFrames?: boolean; analyzeAudio?: boolean }
+    _options?: { extractFrames?: boolean; analyzeAudio?: boolean }
   ): Promise<VideoAnalysisResult> {
     logger.info(`Analyzing video with Ollama: ${videoPath}`)
 
@@ -123,8 +123,8 @@ export class OllamaService implements IAIService {
   }
 
   async textToSpeech(
-    text: string,
-    options?: { voice?: string; speed?: number; language?: string }
+    _text: string,
+    _options?: { voice?: string; speed?: number; language?: string }
   ): Promise<TTSResult> {
     // Ollama不支持TTS，返回错误
     throw new Error('Ollama does not support TTS. Please use OpenAI TTS or Edge TTS.')

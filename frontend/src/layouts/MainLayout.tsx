@@ -1,12 +1,15 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/authStore'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import LanguageSwitcher from '@/components/LanguageSwitcher'
 
 export default function MainLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuthStore()
   const [showUserMenu, setShowUserMenu] = useState(false)
+  const { t } = useTranslation()
 
   const handleLogout = () => {
     logout()
@@ -14,13 +17,16 @@ export default function MainLayout() {
   }
 
   const navItems = [
-    { path: '/', label: '仪表盘', icon: '📊' },
-    { path: '/create', label: '创建任务', icon: '➕' },
-    { path: '/tasks', label: '我的任务', icon: '📋' },
-    { path: '/library', label: '素材库', icon: '🎬' },
-    { path: '/templates', label: '模板市场', icon: '🎨' },
-    { path: '/ai-models', label: 'AI模型', icon: '🤖' },
-    { path: '/settings', label: '设置', icon: '⚙️' },
+    { path: '/', label: t('nav.dashboard'), icon: '📊' },
+    { path: '/create', label: t('nav.createTask'), icon: '➕' },
+    { path: '/tasks', label: t('nav.myTasks'), icon: '📋' },
+    { path: '/library', label: t('nav.library'), icon: '🎬' },
+    { path: '/templates', label: t('nav.templates'), icon: '🎨' },
+    { path: '/music', label: t('nav.music'), icon: '🎵' },
+    { path: '/ai-models', label: t('nav.aiModels'), icon: '🤖' },
+    { path: '/analytics', label: t('nav.analytics'), icon: '📈' },
+    { path: '/subscription', label: t('nav.subscription'), icon: '💎' },
+    { path: '/settings', label: t('nav.settings'), icon: '⚙️' },
   ]
 
   return (
@@ -33,9 +39,12 @@ export default function MainLayout() {
           </div>
           
           <div className="flex items-center space-x-4">
+            {/* 语言切换 */}
+            <LanguageSwitcher />
+
             <div className="text-text-secondary text-sm">
-              {user?.subscription?.plan === 'enterprise' ? '🔥 企业版' : 
-               user?.subscription?.plan === 'pro' ? '💎 专业版' : 
+              {user?.subscription?.plan === 'enterprise' ? '🔥 企业版' :
+               user?.subscription?.plan === 'pro' ? '💎 专业版' :
                user?.subscription?.plan === 'basic' ? '⭐ 基础版' : '🆓 免费版'}
             </div>
             
@@ -53,17 +62,25 @@ export default function MainLayout() {
               {showUserMenu && (
                 <div className="absolute right-0 mt-2 w-48 bg-bg-tertiary border border-border-primary rounded-lg shadow-lg py-2">
                   <Link
+                    to="/profile"
+                    className="block px-4 py-2 text-text-primary hover:bg-bg-secondary transition-colors"
+                    onClick={() => setShowUserMenu(false)}
+                  >
+                    👤 {t('nav.profile')}
+                  </Link>
+                  <Link
                     to="/settings"
                     className="block px-4 py-2 text-text-primary hover:bg-bg-secondary transition-colors"
                     onClick={() => setShowUserMenu(false)}
                   >
-                    ⚙️ 设置
+                    ⚙️ {t('nav.settings')}
                   </Link>
+                  <hr className="my-2 border-border-primary" />
                   <button
                     onClick={handleLogout}
                     className="w-full text-left px-4 py-2 text-accent-error hover:bg-bg-secondary transition-colors"
                   >
-                    🚪 退出登录
+                    🚪 {t('nav.logout')}
                   </button>
                 </div>
               )}

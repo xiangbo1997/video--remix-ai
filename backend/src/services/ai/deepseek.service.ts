@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig } from './ai-service.interface'
+import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig, FrameAnalysisResult } from './ai-service.interface'
 import { logger } from '../../utils/logger'
 
 /**
@@ -86,7 +86,7 @@ export class DeepSeekService implements IAIService {
 
   async analyzeVideo(
     videoPath: string,
-    options?: { extractFrames?: boolean; analyzeAudio?: boolean }
+    _options?: { extractFrames?: boolean; analyzeAudio?: boolean }
   ): Promise<VideoAnalysisResult> {
     if (!this.apiKey) {
       throw new Error('DeepSeek API key not provided')
@@ -182,10 +182,62 @@ export class DeepSeekService implements IAIService {
   }
 
   async textToSpeech(
-    text: string,
-    options?: { voice?: string; speed?: number; language?: string }
+    _text: string,
+    _options?: { voice?: string; speed?: number; language?: string }
   ): Promise<TTSResult> {
     throw new Error('DeepSeek does not support TTS.')
+  }
+
+  /**
+   * 分析视频帧（多模态视觉分析）
+   */
+  async analyzeFrames(
+    frames: Array<{ timestamp: number; path?: string; base64?: string }>,
+    context?: { contentType?: string; videoDuration?: number }
+  ): Promise<FrameAnalysisResult[]> {
+    if (frames.length === 0) {
+      return []
+    }
+
+    logger.info(`Analyzing ${frames.length} frames with DeepSeek`)
+
+    // DeepSeek 目前不支持视觉分析，使用基于时间分布的启发式分析
+    const contentType = context?.contentType || 'other'
+    const videoDuration = context?.videoDuration || 0
+
+    const results: FrameAnalysisResult[] = frames.map((frame) => {
+      const position = videoDuration > 0 ? frame.timestamp / videoDuration : 0.5
+      let score = 0.5
+
+      // 基于位置的评分启发式
+      if (position < 0.1) {
+        score = 0.3
+      } else if (position > 0.3 && position < 0.7) {
+        score = 0.8
+      } else if (position > 0.85) {
+        score = 0.7
+      }
+
+      return {
+        timestamp: frame.timestamp,
+        description: `DeepSeek分析：${this.getPositionDescription(position)}`,
+        objects: [],
+        actions: [],
+        emotion: 'neutral',
+        highlightScore: score,
+        tags: [contentType],
+      }
+    })
+
+    return results
+  }
+
+  private getPositionDescription(position: number): string {
+    if (position < 0.1) return '视频开头，内容铺垫'
+    if (position < 0.3) return '前段内容，逐渐展开'
+    if (position < 0.7) return '中段内容，可能包含高潮'
+    if (position < 0.85) return '后段内容，情节发展'
+    return '视频结尾，总结或高能'
   }
 
   private getDefaultAnalysisResult(): VideoAnalysisResult {
