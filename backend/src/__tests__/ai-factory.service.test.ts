@@ -50,7 +50,7 @@ describe('AIServiceFactory', () => {
     it('应该返回 Edge-TTS 服务实例', () => {
       const service = AIServiceFactory.getService('edge-tts')
       expect(service).toBeDefined()
-      expect(service.getName()).toBe('Edge-TTS')
+      expect(service.getName()).toBe('Edge TTS')
     })
 
     it('未知服务应该回退到 Ollama', () => {
