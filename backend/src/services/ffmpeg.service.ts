@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url'
 import fs from 'fs'
 import { promisify } from 'util'
 import { logger } from '../utils/logger'
+import { parseMetadataPrintOutput } from '../utils/ffmpeg-metadata-parser'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -43,6 +44,33 @@ export interface AudioPeak {
   timestamp: number      // 峰值时间点（秒）
   volume: number         // 音量级别 (dB)
   duration: number       // 峰值持续时间（秒）
+}
+
+/**
+ * 运动强度采样点（帧间差异分，0-1）
+ */
+export interface MotionSample {
+  timestamp: number
+  score: number
+}
+
+/**
+ * 音频能量采样点（每秒窗口 RMS，dB）
+ */
+export interface AudioEnergySample {
+  timestamp: number
+  rmsDb: number
+}
+
+/**
+ * 片段提取时的画面归一化参数（转场合并要求所有片段同尺寸同帧率）
+ */
+export interface ClipNormalizeOptions {
+  width: number
+  height: number
+  fps?: number
+  /** 源视频无音轨时置 false，避免音频滤镜链初始化失败 */
+  includeAudio?: boolean
 }
 
 /**
@@ -189,22 +217,42 @@ export class FFmpegService {
 
   /**
    * 提取视频片段
+   * @param normalize 归一化参数：统一分辨率/帧率/采样率，供后续 xfade 转场合并使用
    */
   async extractClip(
     inputPath: string,
     outputFilename: string,
     startTime: number,
-    duration: number
+    duration: number,
+    normalize?: ClipNormalizeOptions
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
 
     return new Promise((resolve, reject) => {
-      ffmpeg(inputPath)
+      let command = ffmpeg(inputPath)
         .setStartTime(startTime)
         .setDuration(duration)
         .videoCodec('libx264')
         .audioCodec('aac')
         .outputOptions(['-preset fast', '-crf 23'])
+
+      if (normalize) {
+        const { width, height, fps = 30, includeAudio = true } = normalize
+        command = command.videoFilters([
+          `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
+          `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:black`,
+          'setsar=1',
+          `fps=${fps}`,
+        ])
+
+        if (includeAudio) {
+          command = command.audioFilters(['aresample=44100']).audioChannels(2)
+        } else {
+          command = command.noAudio()
+        }
+      }
+
+      command
         .on('end', () => {
           logger.info(`Clip extracted: ${outputPath}`)
           resolve(outputPath)
@@ -253,6 +301,188 @@ export class FFmpegService {
   }
 
   /**
+   * 获取输出目录下的文件绝对路径
+   */
+  getOutputFilePath(kind: 'videos' | 'thumbnails' | 'audio', filename: string): string {
+    return path.join(this.outputDir, kind, filename)
+  }
+
+  /**
+   * 获取媒体文件时长（秒），兼容纯音频文件
+   */
+  async getMediaDuration(filePath: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      ffmpeg.ffprobe(filePath, (err, metadata) => {
+        if (err) {
+          return reject(err)
+        }
+        resolve(metadata.format.duration || 0)
+      })
+    })
+  }
+
+  /**
+   * 检测文件是否包含音频流（无音轨的录屏/GIF 转码视频需走纯视频链路）
+   */
+  async hasAudioStream(inputPath: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      ffmpeg.ffprobe(inputPath, (err, metadata) => {
+        if (err) {
+          logger.warn(`ffprobe failed for audio detection: ${err.message}`)
+          return resolve(false)
+        }
+        resolve(metadata.streams.some(s => s.codec_type === 'audio'))
+      })
+    })
+  }
+
+  /**
+   * 裁剪视频到指定时长（重编码保证剪切点精确）
+   */
+  async trimVideo(
+    inputPath: string,
+    outputFilename: string,
+    maxDuration: number
+  ): Promise<string> {
+    const outputPath = path.join(this.outputDir, 'videos', outputFilename)
+
+    return new Promise((resolve, reject) => {
+      ffmpeg(inputPath)
+        .duration(maxDuration)
+        .videoCodec('libx264')
+        .audioCodec('aac')
+        .outputOptions(['-preset fast', '-crf 23', '-movflags +faststart'])
+        .on('end', () => {
+          logger.info(`Video trimmed to ${maxDuration}s: ${outputPath}`)
+          resolve(outputPath)
+        })
+        .on('error', (err) => {
+          logger.error('Trim error:', err)
+          reject(err)
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
+   * xfade 支持的转场类型映射（配置值 → ffmpeg 滤镜参数）
+   */
+  private static readonly TRANSITION_MAP: Record<string, string> = {
+    fade: 'fade',
+    dissolve: 'dissolve',
+    wipe: 'wipeleft',
+    slide: 'slideleft',
+    circle: 'circleopen',
+    zoom: 'zoomin',
+  }
+
+  /**
+   * 带转场效果合并多个片段
+   * 使用 xfade（画面）+ acrossfade（音频）级联；
+   * 要求所有片段已通过 extractClip 的 normalize 参数统一了分辨率/帧率/采样率。
+   * 转场会重叠消耗时长：总时长 = sum(片段) - (N-1) * 转场时长
+   */
+  async mergeClipsWithTransitions(
+    clipPaths: string[],
+    outputFilename: string,
+    options: {
+      transition?: string
+      transitionDuration?: number
+      maxDuration?: number
+      /** 片段无音轨时置 false，跳过 acrossfade 链 */
+      hasAudio?: boolean
+    } = {}
+  ): Promise<{ outputPath: string; transitionDuration: number; clipDurations: number[] }> {
+    if (clipPaths.length === 0) {
+      throw new Error('No clips to merge')
+    }
+
+    const hasAudio = options.hasAudio !== false
+    const transition = FFmpegService.TRANSITION_MAP[options.transition || 'fade'] || 'fade'
+    const durations = await Promise.all(clipPaths.map(p => this.getMediaDuration(p)))
+    const minDuration = Math.min(...durations)
+
+    // 转场时长不能超过最短片段的 1/3，否则片段会被完全吃掉
+    const transitionDuration = Math.min(options.transitionDuration ?? 0.75, minDuration / 3)
+
+    // 片段太短或只有一个片段时退回普通拼接
+    if (clipPaths.length < 2 || transitionDuration < 0.15) {
+      const outputPath = await this.mergeClips(clipPaths, outputFilename)
+      return { outputPath, transitionDuration: 0, clipDurations: durations }
+    }
+
+    const outputPath = path.join(this.outputDir, 'videos', outputFilename)
+    const filters: string[] = []
+
+    // 视频 xfade 级联：offset 为前序内容累计时长减去已消耗的转场重叠
+    let offset = 0
+    for (let i = 0; i < clipPaths.length - 1; i++) {
+      const prevLabel = i === 0 ? '[0:v]' : `[v${i}]`
+      const nextLabel = `[${i + 1}:v]`
+      const outLabel = i === clipPaths.length - 2 ? '[vout]' : `[v${i + 1}]`
+      offset += durations[i] - transitionDuration
+      filters.push(
+        `${prevLabel}${nextLabel}xfade=transition=${transition}:duration=${transitionDuration}:offset=${offset.toFixed(3)}${outLabel}`
+      )
+    }
+
+    // 音频 acrossfade 级联（仅在片段包含音轨时）
+    if (hasAudio) {
+      for (let i = 0; i < clipPaths.length - 1; i++) {
+        const prevLabel = i === 0 ? '[0:a]' : `[a${i}]`
+        const nextLabel = `[${i + 1}:a]`
+        const outLabel = i === clipPaths.length - 2 ? '[aout]' : `[a${i + 1}]`
+        filters.push(
+          `${prevLabel}${nextLabel}acrossfade=d=${transitionDuration}:c1=tri:c2=tri${outLabel}`
+        )
+      }
+    }
+
+    return new Promise((resolve, reject) => {
+      let command = ffmpeg()
+      for (const clipPath of clipPaths) {
+        command = command.input(clipPath)
+      }
+
+      const mapOptions = hasAudio
+        ? ['-map', '[vout]', '-map', '[aout]']
+        : ['-map', '[vout]']
+
+      command = command
+        .complexFilter(filters)
+        .outputOptions([
+          ...mapOptions,
+          '-movflags', '+faststart',
+          '-preset', 'fast',
+          '-crf', '23',
+        ])
+        .videoCodec('libx264')
+
+      if (hasAudio) {
+        command = command.audioCodec('aac')
+      }
+
+      if (options.maxDuration) {
+        command = command.duration(options.maxDuration)
+      }
+
+      command
+        .on('start', (cmd) => {
+          logger.info(`Merging clips with ${transition} transitions: ${cmd}`)
+        })
+        .on('end', () => {
+          logger.info(`Clips merged with transitions: ${outputPath}`)
+          resolve({ outputPath, transitionDuration, clipDurations: durations })
+        })
+        .on('error', (err) => {
+          logger.error('Transition merge error:', err)
+          reject(err)
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
    * 获取文件大小
    */
   async getFileSize(filePath: string): Promise<number> {
@@ -268,7 +498,7 @@ export class FFmpegService {
   /**
    * 根据比例获取分辨率
    */
-  private getRatioDimensions(ratio: string): { width: number; height: number } {
+  getRatioDimensions(ratio: string): { width: number; height: number } {
     const dimensions: Record<string, { width: number; height: number }> = {
       '9:16': { width: 1080, height: 1920 },
       '16:9': { width: 1920, height: 1080 },
@@ -336,188 +566,101 @@ export class FFmpegService {
   }
 
   /**
-   * 检测场景变化
-   * 使用FFmpeg的scene滤镜分析视频中的场景切换点
-   * @param inputPath 输入视频路径
-   * @param threshold 场景变化阈值 (0-1)，值越小检测越敏感
+   * 执行一次"空输出"的 ffmpeg 分析遍历，收集完整 stderr 供解析
    */
-  async detectSceneChanges(
+  private runAnalysisPass(
     inputPath: string,
-    threshold: number = 0.3
-  ): Promise<SceneChange[]> {
-    return new Promise((resolve, _reject) => {
-      const sceneChanges: SceneChange[] = []
-
-      // 使用ffprobe配合select滤镜检测场景变化
-      // 通过showinfo滤镜输出帧信息，然后解析scene score
-      const command = ffmpeg(inputPath)
-        .outputOptions([
-          '-vf', `select='gt(scene,${threshold})',showinfo`,
-          '-f', 'null'
-        ])
-        .output('-')
-
-      let stderrData = ''
-
-      command
-        .on('start', (cmd) => {
-          logger.info(`Detecting scene changes: ${cmd}`)
-        })
-        .on('stderr', (stderrLine: string) => {
-          stderrData += stderrLine + '\n'
-
-          // 解析showinfo输出，提取时间戳
-          // 格式: [Parsed_showinfo_1 @ ...] n:0 pts:1234 pts_time:12.34 ...
-          const ptsTimeMatch = stderrLine.match(/pts_time:(\d+\.?\d*)/)
-          if (ptsTimeMatch) {
-            const timestamp = parseFloat(ptsTimeMatch[1])
-            // 从showinfo中提取scene score（如果有）
-            const sceneMatch = stderrLine.match(/scene:(\d+\.?\d*)/)
-            const score = sceneMatch ? parseFloat(sceneMatch[1]) : threshold
-
-            sceneChanges.push({
-              timestamp,
-              score: Math.min(score, 1)
-            })
-          }
-        })
-        .on('end', () => {
-          logger.info(`Detected ${sceneChanges.length} scene changes`)
-          // 去重并按时间排序
-          const uniqueChanges = this.deduplicateSceneChanges(sceneChanges)
-          resolve(uniqueChanges)
-        })
-        .on('error', (err) => {
-          logger.error('Scene detection error:', err)
-          // 如果检测失败，返回空数组而不是抛出错误
-          resolve([])
-        })
-        .run()
-    })
-  }
-
-  /**
-   * 去除过于接近的场景变化点（2秒内的合并为一个）
-   */
-  private deduplicateSceneChanges(changes: SceneChange[]): SceneChange[] {
-    if (changes.length === 0) return []
-
-    const sorted = [...changes].sort((a, b) => a.timestamp - b.timestamp)
-    const result: SceneChange[] = [sorted[0]]
-
-    for (let i = 1; i < sorted.length; i++) {
-      const last = result[result.length - 1]
-      const current = sorted[i]
-
-      // 如果两个场景变化间隔小于2秒，保留评分更高的
-      if (current.timestamp - last.timestamp < 2) {
-        if (current.score > last.score) {
-          result[result.length - 1] = current
-        }
-      } else {
-        result.push(current)
-      }
-    }
-
-    return result
-  }
-
-  /**
-   * 检测音频峰值（高潮点）
-   * 分析音频波形，识别音量突变和高能片段
-   * @param inputPath 输入视频路径
-   * @param segmentDuration 分析片段长度（秒）
-   * @param peakThreshold 峰值阈值 (dB)，超过此值视为峰值
-   */
-  async detectAudioPeaks(
-    inputPath: string,
-    segmentDuration: number = 5,
-    peakThreshold: number = -20
-  ): Promise<AudioPeak[]> {
-    return new Promise(async (resolve, _reject) => {
-      try {
-        // 首先获取视频时长
-        const metadata = await this.getMetadata(inputPath)
-        const duration = metadata.duration
-
-        const peaks: AudioPeak[] = []
-        const segments: { start: number; end: number }[] = []
-
-        // 将视频分成多个片段进行分析
-        for (let start = 0; start < duration; start += segmentDuration) {
-          const end = Math.min(start + segmentDuration, duration)
-          segments.push({ start, end })
-        }
-
-        // 对每个片段进行音量分析
-        for (const segment of segments) {
-          try {
-            const volumeInfo = await this.analyzeSegmentVolume(
-              inputPath,
-              segment.start,
-              segment.end - segment.start
-            )
-
-            if (volumeInfo.maxVolume > peakThreshold) {
-              peaks.push({
-                timestamp: segment.start + (segment.end - segment.start) / 2,
-                volume: volumeInfo.maxVolume,
-                duration: segment.end - segment.start
-              })
-            }
-          } catch (err) {
-            // 单个片段分析失败不影响整体
-            logger.warn(`Failed to analyze segment ${segment.start}-${segment.end}:`, err)
-          }
-        }
-
-        logger.info(`Detected ${peaks.length} audio peaks`)
-        resolve(peaks)
-      } catch (error) {
-        logger.error('Audio peak detection error:', error)
-        resolve([])
-      }
-    })
-  }
-
-  /**
-   * 分析视频片段的音量
-   */
-  private analyzeSegmentVolume(
-    inputPath: string,
-    startTime: number,
-    duration: number
-  ): Promise<{ maxVolume: number; meanVolume: number }> {
+    outputOptions: string[],
+    label: string
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
       let stderrData = ''
 
       ffmpeg(inputPath)
-        .setStartTime(startTime)
-        .setDuration(duration)
-        .outputOptions([
-          '-af', 'volumedetect',
-          '-f', 'null'
-        ])
+        .outputOptions(outputOptions)
         .output('-')
-        .on('stderr', (line: string) => {
-          stderrData += line + '\n'
+        .on('start', (cmd) => {
+          logger.info(`${label}: ${cmd}`)
+        })
+        .on('stderr', (stderrLine: string) => {
+          stderrData += stderrLine + '\n'
         })
         .on('end', () => {
-          // 解析volumedetect输出
-          // 格式: [Parsed_volumedetect_0 @ ...] max_volume: -5.2 dB
-          const maxMatch = stderrData.match(/max_volume:\s*([-\d.]+)\s*dB/)
-          const meanMatch = stderrData.match(/mean_volume:\s*([-\d.]+)\s*dB/)
-
-          resolve({
-            maxVolume: maxMatch ? parseFloat(maxMatch[1]) : -100,
-            meanVolume: meanMatch ? parseFloat(meanMatch[1]) : -100
-          })
+          resolve(stderrData)
         })
         .on('error', (err) => {
           reject(err)
         })
         .run()
     })
+  }
+
+  /**
+   * 分析画面运动强度
+   * 单遍扫描：用低阈值 select + metadata=print 输出真实的 lavfi.scene_score，
+   * 既是密集的运动强度曲线，也是场景切换检测的数据源
+   * @param inputPath 输入视频路径
+   * @param minScore 采样下限（过滤静止帧噪声）
+   */
+  async analyzeMotion(
+    inputPath: string,
+    minScore: number = 0.04
+  ): Promise<MotionSample[]> {
+    try {
+      const stderr = await this.runAnalysisPass(
+        inputPath,
+        [
+          '-vf', `select='gte(scene,${minScore})',metadata=print`,
+          '-an',
+          '-f', 'null',
+        ],
+        'Analyzing motion intensity'
+      )
+
+      const samples = parseMetadataPrintOutput(stderr, 'lavfi.scene_score')
+        .map(s => ({ timestamp: s.timestamp, score: Math.min(1, Math.max(0, s.value)) }))
+
+      logger.info(`Motion analysis: ${samples.length} samples collected`)
+      return samples
+    } catch (error) {
+      logger.error('Motion analysis error:', error)
+      return []
+    }
+  }
+
+  /**
+   * 分析音频能量曲线
+   * 单遍扫描：asetnsamples 把音频切成每秒一帧，astats 输出每帧 RMS 响度，
+   * 替代旧版"每 5 秒起一个 ffmpeg 进程"的低效实现
+   * @param inputPath 输入视频路径
+   */
+  async analyzeAudioEnergy(inputPath: string): Promise<AudioEnergySample[]> {
+    try {
+      // 无音轨的视频直接返回空，避免音频滤镜链报错
+      if (!(await this.hasAudioStream(inputPath))) {
+        logger.info('No audio stream found, skipping audio energy analysis')
+        return []
+      }
+
+      const stderr = await this.runAnalysisPass(
+        inputPath,
+        [
+          '-vn',
+          '-af', 'aresample=44100,asetnsamples=n=44100,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level',
+          '-f', 'null',
+        ],
+        'Analyzing audio energy'
+      )
+
+      const samples = parseMetadataPrintOutput(stderr, 'lavfi.astats.Overall.RMS_level')
+        .map(s => ({ timestamp: s.timestamp, rmsDb: s.value }))
+
+      logger.info(`Audio energy analysis: ${samples.length} windows collected`)
+      return samples
+    } catch (error) {
+      logger.error('Audio energy analysis error:', error)
+      return []
+    }
   }
 
   /**

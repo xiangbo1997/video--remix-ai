@@ -1,6 +1,13 @@
 import { ffmpegService, SceneChange, AudioPeak } from './ffmpeg.service'
 import { AIServiceFactory } from './ai/ai-factory.service'
 import { FrameAnalysisResult, AIServiceConfig } from './ai/ai-service.interface'
+import {
+  buildScoreCurve,
+  extractHighlightSegments,
+  computeAudioPeaks,
+  HighlightWindow,
+  SignalSample,
+} from '../utils/highlight-timeline'
 import { logger } from '../utils/logger'
 import path from 'path'
 
@@ -22,16 +29,17 @@ export interface ClipSegment {
  * 分析选项
  */
 export interface AnalysisOptions {
-  sceneChange?: boolean           // 是否启用场景变化检测
+  sceneChange?: boolean           // 是否启用画面运动/场景变化检测
   audioPeak?: boolean             // 是否启用音频高潮检测
   aiAnalysis?: boolean            // 是否启用AI视觉分析
   aiService?: string              // AI服务名称 (ollama/claude/openai)
   aiConfig?: AIServiceConfig      // AI服务配置
   contentType?: string            // 视频内容类型
   sceneThreshold?: number         // 场景检测阈值 (0-1)
-  audioThreshold?: number         // 音频峰值阈值 (dB)
+  audioThreshold?: number         // 音频峰值阈值 (dB)，保留兼容旧接口，现采用相对阈值
   frameInterval?: number          // 帧提取间隔（秒）
   maxFrames?: number              // 最大分析帧数
+  maxSegments?: number            // 最多提取的片段数
   customRules?: Array<{           // 自定义规则
     startTime: number
     endTime: number
@@ -54,13 +62,12 @@ export interface AnalysisResult {
 
 /**
  * 智能片段分析服务
- * 综合使用FFmpeg和AI服务分析视频，识别精彩片段
+ * 单遍收集画面运动、音频能量、AI 视觉三路真实信号，
+ * 融合成每秒评分曲线后提取精彩片段（算法见 utils/highlight-timeline.ts）
  */
 export class ClipAnalyzerService {
   /**
    * 分析视频并提取精彩片段
-   * @param videoPath 视频文件路径
-   * @param options 分析选项
    */
   async analyzeVideo(
     videoPath: string,
@@ -87,9 +94,9 @@ export class ClipAnalyzerService {
       aiConfig,
       contentType = 'other',
       sceneThreshold = 0.3,
-      audioThreshold = -20,
       frameInterval = 5,
       maxFrames = 20,
+      maxSegments = 12,
       customRules = []
     } = options
 
@@ -104,98 +111,86 @@ export class ClipAnalyzerService {
       contentType
     })
 
-    const segments: ClipSegment[] = []
-    let sceneChanges: SceneChange[] = []
-    let audioPeaks: AudioPeak[] = []
+    // 1. 并行收集真实信号（各一遍 ffmpeg 扫描）
+    const [motionSamples, audioEnergySamples] = await Promise.all([
+      sceneChange ? ffmpegService.analyzeMotion(videoPath) : Promise.resolve([]),
+      audioPeak ? ffmpegService.analyzeAudioEnergy(videoPath) : Promise.resolve([]),
+    ])
+
+    // 2. 从运动信号中派生场景切换点（真实 scene_score，供边界吸附与前端展示）
+    const sceneChanges = this.deriveSceneChanges(motionSamples, sceneThreshold)
+    logger.info(`Found ${sceneChanges.length} scene changes, ${motionSamples.length} motion samples`)
+
+    const audioRmsSamples: SignalSample[] = audioEnergySamples.map(s => ({
+      timestamp: s.timestamp,
+      value: s.rmsDb,
+    }))
+    const audioPeaks: AudioPeak[] = computeAudioPeaks(audioRmsSamples, 5)
+    logger.info(`Found ${audioPeaks.length} audio peaks`)
+
+    // 3. AI视觉分析（可选增强，失败不影响本地信号）
     let frameAnalysis: FrameAnalysisResult[] = []
-
-    // 1. 场景变化检测
-    if (sceneChange) {
-      logger.info('Detecting scene changes...')
-      sceneChanges = await ffmpegService.detectSceneChanges(videoPath, sceneThreshold)
-      const sceneSegments = this.sceneChangesToSegments(sceneChanges, duration)
-      segments.push(...sceneSegments)
-      logger.info(`Found ${sceneChanges.length} scene changes`)
-    }
-
-    // 2. 音频峰值检测
-    if (audioPeak) {
-      logger.info('Detecting audio peaks...')
-      audioPeaks = await ffmpegService.detectAudioPeaks(videoPath, 5, audioThreshold)
-      const audioSegments = this.audioPeaksToSegments(audioPeaks)
-      segments.push(...audioSegments)
-      logger.info(`Found ${audioPeaks.length} audio peaks`)
-    }
-
-    // 3. AI视觉分析
     if (aiAnalysis) {
-      logger.info(`Performing AI analysis with ${aiService}...`)
-      try {
-        const aiServiceInstance = AIServiceFactory.getService(aiService, aiConfig)
-
-        // 提取关键帧
-        const frames = await ffmpegService.extractKeyFrames(videoPath, frameInterval, maxFrames)
-
-        if (frames.length > 0) {
-          // 使用AI分析帧
-          frameAnalysis = await aiServiceInstance.analyzeFrames(
-            frames.map(f => ({ timestamp: f.timestamp, path: f.path })),
-            { contentType, videoDuration: duration }
-          )
-
-          // 转换为片段
-          const aiSegments = this.frameAnalysisToSegments(frameAnalysis, frameInterval)
-          segments.push(...aiSegments)
-          logger.info(`AI analyzed ${frameAnalysis.length} frames`)
-
-          // 清理临时帧文件
-          if (frames.length > 0) {
-            const framesDir = path.dirname(frames[0].path)
-            await ffmpegService.cleanupFrames(framesDir)
-          }
-        }
-      } catch (error: any) {
-        logger.error('AI analysis failed:', error.message)
-        // AI分析失败不影响其他分析结果
-      }
+      frameAnalysis = await this.analyzeFramesWithAI(videoPath, {
+        aiService,
+        aiConfig,
+        contentType,
+        videoDuration: duration,
+        frameInterval,
+        maxFrames,
+      })
     }
 
-    // 4. 添加自定义规则
-    if (customRules.length > 0) {
-      const customSegments = customRules.map(rule => ({
+    // 4. 融合信号为评分曲线，提取精彩片段
+    const scoreCurve = buildScoreCurve({
+      duration,
+      motion: motionSamples.length > 0
+        ? motionSamples.map(s => ({ timestamp: s.timestamp, value: s.score }))
+        : undefined,
+      audioRms: audioRmsSamples.length > 0 ? audioRmsSamples : undefined,
+      aiFrames: frameAnalysis.length > 0
+        ? frameAnalysis.map(f => ({ timestamp: f.timestamp, value: f.highlightScore }))
+        : undefined,
+    })
+
+    const windows = extractHighlightSegments(scoreCurve, {
+      maxSegments,
+      snapPoints: sceneChanges.map(c => c.timestamp),
+    })
+
+    const segments = windows.map(w => this.toClipSegment(w, frameAnalysis))
+
+    // 5. 添加自定义规则片段（用户手动标记，直接采信）
+    for (const rule of customRules) {
+      segments.push({
         startTime: rule.startTime,
         endTime: rule.endTime,
         duration: rule.endTime - rule.startTime,
-        score: rule.weight,
+        score: Math.min(1, Math.max(0, rule.weight)),
         reason: '用户自定义片段',
-        source: 'custom' as const
-      }))
-      segments.push(...customSegments)
+        source: 'custom',
+      })
     }
-
-    // 5. 合并和优化片段
-    const mergedSegments = this.mergeAndOptimizeSegments(segments)
+    segments.sort((a, b) => b.score - a.score)
 
     // 6. 生成摘要和标签
     let summary: string | undefined
     let tags: string[] = []
 
     if (frameAnalysis.length > 0) {
-      // 从AI分析结果中提取标签
       const allTags = frameAnalysis.flatMap(f => f.tags || [])
       tags = [...new Set(allTags)].slice(0, 10)
 
-      // 生成简单摘要
-      const topFrames = frameAnalysis
+      const topFrames = [...frameAnalysis]
         .sort((a, b) => b.highlightScore - a.highlightScore)
         .slice(0, 3)
       summary = topFrames.map(f => f.description).filter(Boolean).join('；')
     }
 
-    logger.info(`Analysis complete: ${mergedSegments.length} highlight segments found`)
+    logger.info(`Analysis complete: ${segments.length} highlight segments found`)
 
     return {
-      segments: mergedSegments,
+      segments,
       sceneChanges,
       audioPeaks,
       frameAnalysis,
@@ -206,127 +201,114 @@ export class ClipAnalyzerService {
   }
 
   /**
-   * 将场景变化点转换为片段
+   * 从密集运动采样中派生场景切换点（间隔小于2秒的保留评分更高者）
    */
-  private sceneChangesToSegments(
-    changes: SceneChange[],
-    totalDuration: number
-  ): ClipSegment[] {
-    if (changes.length === 0) return []
+  private deriveSceneChanges(
+    motionSamples: Array<{ timestamp: number; score: number }>,
+    threshold: number
+  ): SceneChange[] {
+    const candidates = motionSamples
+      .filter(s => s.score >= threshold)
+      .sort((a, b) => a.timestamp - b.timestamp)
 
-    const segments: ClipSegment[] = []
-    const segmentDuration = 8 // 每个场景片段取8秒
+    if (candidates.length === 0) return []
 
-    for (const change of changes) {
-      // 以场景变化点为中心，前后各取一半
-      const halfDuration = segmentDuration / 2
-      const startTime = Math.max(0, change.timestamp - halfDuration)
-      const endTime = Math.min(totalDuration, change.timestamp + halfDuration)
-
-      segments.push({
-        startTime,
-        endTime,
-        duration: endTime - startTime,
-        score: 0.3 + change.score * 0.4, // 基础分0.3，加上变化强度分
-        reason: '场景变化',
-        source: 'scene'
-      })
-    }
-
-    return segments
-  }
-
-  /**
-   * 将音频峰值转换为片段
-   */
-  private audioPeaksToSegments(peaks: AudioPeak[]): ClipSegment[] {
-    return peaks.map(peak => {
-      // 将音量从dB转换为评分（-10dB以上为高分，-30dB以下为低分）
-      const normalizedVolume = Math.min(1, Math.max(0, (peak.volume + 30) / 20))
-
-      return {
-        startTime: Math.max(0, peak.timestamp - peak.duration / 2),
-        endTime: peak.timestamp + peak.duration / 2,
-        duration: peak.duration,
-        score: 0.4 + normalizedVolume * 0.5, // 基础分0.4，加上音量分
-        reason: '音频高潮',
-        source: 'audio' as const
-      }
-    })
-  }
-
-  /**
-   * 将AI帧分析结果转换为片段
-   */
-  private frameAnalysisToSegments(
-    analysis: FrameAnalysisResult[],
-    interval: number
-  ): ClipSegment[] {
-    // 只提取评分较高的帧作为精彩片段
-    const highlightFrames = analysis.filter(f => f.highlightScore >= 0.6)
-
-    return highlightFrames.map(frame => ({
-      startTime: Math.max(0, frame.timestamp - interval / 2),
-      endTime: frame.timestamp + interval / 2,
-      duration: interval,
-      score: frame.highlightScore,
-      reason: frame.emotion || 'AI识别精彩',
-      source: 'ai' as const,
-      description: frame.description,
-      tags: frame.tags
-    }))
-  }
-
-  /**
-   * 合并重叠片段并优化评分
-   */
-  private mergeAndOptimizeSegments(segments: ClipSegment[]): ClipSegment[] {
-    if (segments.length === 0) return []
-
-    // 按开始时间排序
-    const sorted = [...segments].sort((a, b) => a.startTime - b.startTime)
-    const merged: ClipSegment[] = []
-
-    let current = { ...sorted[0] }
-
-    for (let i = 1; i < sorted.length; i++) {
-      const next = sorted[i]
-
-      // 如果片段重叠或间隔小于2秒，合并它们
-      if (next.startTime <= current.endTime + 2) {
-        // 扩展结束时间
-        current.endTime = Math.max(current.endTime, next.endTime)
-        current.duration = current.endTime - current.startTime
-
-        // 提高评分（多个来源识别的片段更可能是精彩片段）
-        current.score = Math.min(1, current.score + next.score * 0.3)
-
-        // 合并原因
-        if (!current.reason.includes(next.reason)) {
-          current.reason = `${current.reason} + ${next.reason}`
-        }
-
-        // 合并标签
-        if (next.tags) {
-          current.tags = [...new Set([...(current.tags || []), ...next.tags])]
-        }
-
-        // 如果有描述，使用评分更高的
-        if (next.description && next.score > current.score) {
-          current.description = next.description
+    const result: SceneChange[] = [{ timestamp: candidates[0].timestamp, score: candidates[0].score }]
+    for (let i = 1; i < candidates.length; i++) {
+      const last = result[result.length - 1]
+      const current = candidates[i]
+      if (current.timestamp - last.timestamp < 2) {
+        if (current.score > last.score) {
+          result[result.length - 1] = { timestamp: current.timestamp, score: current.score }
         }
       } else {
-        merged.push(current)
-        current = { ...next }
+        result.push({ timestamp: current.timestamp, score: current.score })
       }
     }
+    return result
+  }
 
-    merged.push(current)
+  /**
+   * 提取关键帧并调用 AI 视觉服务分析（真实抽帧发图，非文本描述）
+   */
+  private async analyzeFramesWithAI(
+    videoPath: string,
+    options: {
+      aiService: string
+      aiConfig?: AIServiceConfig
+      contentType: string
+      videoDuration: number
+      frameInterval: number
+      maxFrames: number
+    }
+  ): Promise<FrameAnalysisResult[]> {
+    try {
+      logger.info(`Performing AI frame analysis with ${options.aiService}...`)
+      const aiServiceInstance = AIServiceFactory.getService(options.aiService, options.aiConfig)
 
-    // 按评分排序
-    merged.sort((a, b) => b.score - a.score)
+      const frames = await ffmpegService.extractKeyFrames(
+        videoPath,
+        options.frameInterval,
+        options.maxFrames
+      )
+      if (frames.length === 0) return []
 
-    return merged
+      try {
+        const frameAnalysis = await aiServiceInstance.analyzeFrames(
+          frames.map(f => ({ timestamp: f.timestamp, path: f.path })),
+          { contentType: options.contentType, videoDuration: options.videoDuration }
+        )
+        logger.info(`AI analyzed ${frameAnalysis.length} frames`)
+        return frameAnalysis
+      } finally {
+        // 无论成功失败都清理临时帧文件
+        const framesDir = path.dirname(frames[0].path)
+        await ffmpegService.cleanupFrames(framesDir)
+      }
+    } catch (error: any) {
+      logger.error('AI frame analysis failed:', error.message)
+      // AI分析失败不影响本地信号分析结果
+      return []
+    }
+  }
+
+  /**
+   * 把评分窗口转换为片段，根据信号贡献生成"识别原因"
+   */
+  private toClipSegment(
+    window: HighlightWindow,
+    frameAnalysis: FrameAnalysisResult[]
+  ): ClipSegment {
+    const contributions: Array<{ key: 'scene' | 'audio' | 'ai'; label: string; value: number }> = [
+      { key: 'scene' as const, label: '画面高能', value: window.components.motion },
+      { key: 'audio' as const, label: '音频高潮', value: window.components.audio },
+      { key: 'ai' as const, label: 'AI识别精彩', value: window.components.ai },
+    ].sort((a, b) => b.value - a.value)
+
+    const top = contributions[0]
+    const second = contributions[1]
+    const reason = second.value > 0.01 && top.value - second.value < 0.15
+      ? `${top.label} + ${second.label}`
+      : top.label
+
+    // 关联片段范围内的 AI 帧描述与标签
+    const framesInRange = frameAnalysis.filter(
+      f => f.timestamp >= window.startTime && f.timestamp <= window.endTime
+    )
+    const bestFrame = framesInRange.sort((a, b) => b.highlightScore - a.highlightScore)[0]
+
+    return {
+      startTime: window.startTime,
+      endTime: window.endTime,
+      duration: window.endTime - window.startTime,
+      score: window.score,
+      reason,
+      source: top.key,
+      description: bestFrame?.description,
+      tags: framesInRange.length > 0
+        ? [...new Set(framesInRange.flatMap(f => f.tags || []))].slice(0, 5)
+        : undefined,
+    }
   }
 
   /**
@@ -363,7 +345,7 @@ export class ClipAnalyzerService {
       }
     }
 
-    // 按时间顺序排序（便于后续剪辑）
+    // 按时间顺序排序（保持叙事连贯性）
     selected.sort((a, b) => a.startTime - b.startTime)
 
     logger.info(`Selected ${selected.length} clips, total duration: ${totalDuration}s`)
