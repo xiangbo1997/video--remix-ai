@@ -1,6 +1,7 @@
 import { Task, ITask, ISelectedClip } from '../models/Task.model'
 import { Video } from '../models/Video.model'
 import { AIModel } from '../models/AIModel.model'
+import { Music } from '../models/Music.model'
 import { logger } from '../utils/logger'
 import { socketService } from './socket.service'
 import { ffmpegService } from './ffmpeg.service'
@@ -10,6 +11,8 @@ import { AIServiceConfig, IAIService } from './ai/ai-service.interface'
 import { videoEffectsService, AntiCopyrightConfig } from './video-effects.service'
 import { speechToTextService } from './speech-to-text.service'
 import { transcriptAnalyzerService } from './transcript-analyzer.service'
+import { costCalculatorService } from './cost-calculator.service'
+import { buildOutputCaptions, SourceClip } from '../utils/highlight-timeline'
 
 interface ProcessingStage {
   name: string
@@ -32,6 +35,44 @@ class VideoProcessorService {
   private pausedTasks: Set<string> = new Set()  // 暂停的任务集合
   // 任务处理开始时间映射，用于计算预估剩余时间
   private taskStartTimes: Map<string, number> = new Map()
+  // 每个任务累计的 AI 用量（token 为基于实际文本长度的估算值）
+  private aiUsage: Map<string, { inputTokens: number; outputTokens: number }> = new Map()
+  // 每个任务的 save 串行链：进度回调与阶段保存并发时避免 mongoose ParallelSaveError
+  private taskSaveChains: Map<string, Promise<unknown>> = new Map()
+
+  /**
+   * 串行化同一任务文档的 save 操作
+   * 渲染进度回调是 fire-and-forget 的，直接并发 save 会抛 ParallelSaveError
+   */
+  private saveTask(task: ITask): Promise<void> {
+    const taskId = task._id.toString()
+    const prev = this.taskSaveChains.get(taskId) || Promise.resolve()
+    const next = prev.catch(() => {}).then(() => task.save())
+    this.taskSaveChains.set(taskId, next)
+    return next.then(() => undefined)
+  }
+
+  /**
+   * 累计任务的 AI token 用量
+   */
+  private recordAiUsage(taskId: string, inputTokens: number, outputTokens: number): void {
+    const usage = this.aiUsage.get(taskId) || { inputTokens: 0, outputTokens: 0 }
+    this.aiUsage.set(taskId, {
+      inputTokens: usage.inputTokens + Math.max(0, Math.round(inputTokens)),
+      outputTokens: usage.outputTokens + Math.max(0, Math.round(outputTokens)),
+    })
+  }
+
+  /**
+   * 按实际文本长度估算并累计 token 用量（中英混合按 0.75 token/字符估算）
+   */
+  private recordAiUsageFromText(taskId: string, inputText: string, outputText: string): void {
+    this.recordAiUsage(
+      taskId,
+      Math.ceil(inputText.length * 0.75),
+      Math.ceil(outputText.length * 0.75)
+    )
+  }
 
   /**
    * 取消正在处理的任务
@@ -88,7 +129,7 @@ class VideoProcessorService {
         ...task.progress,
         message: '任务已暂停，等待恢复...',
       }
-      await task.save()
+      await this.saveTask(task)
       socketService.sendTaskStatus(task.userId.toString(), taskId, 'paused')
 
       logger.info(`Task ${taskId} is paused, waiting for resume...`)
@@ -105,7 +146,7 @@ class VideoProcessorService {
           ...task.progress,
           message: '任务已恢复，继续处理...',
         }
-        await task.save()
+        await this.saveTask(task)
         socketService.sendTaskStatus(task.userId.toString(), taskId, 'processing')
         logger.info(`Task ${taskId} resumed processing`)
       }
@@ -136,7 +177,7 @@ class VideoProcessorService {
         stage: 'analyzing',
         startedAt: new Date(),
       }
-      await task.save()
+      await this.saveTask(task)
 
       // 通知用户任务开始处理
       socketService.sendTaskStatus(task.userId.toString(), taskId, 'processing')
@@ -178,18 +219,24 @@ class VideoProcessorService {
       }
       task.completedAt = new Date()
 
-      // 计算成本（模拟）
-      const processingTime = Math.floor((Date.now() - task.createdAt.getTime()) / 1000)
-      const aiTokens = Math.floor(Math.random() * 5000) + 1000
-      const aiCost = parseFloat((Math.random() * 2 + 0.5).toFixed(2))
+      // 统计成本：处理时长为实测值，AI 用量为按实际调用文本累计的估算值
+      const processingTime = Math.floor(
+        (Date.now() - (task.startedAt?.getTime() || task.createdAt.getTime())) / 1000
+      )
+      const usage = this.aiUsage.get(taskId) || { inputTokens: 0, outputTokens: 0 }
+      const aiCost = costCalculatorService.calculateActualCost(
+        task.config.aiModel || task.config.aiService,
+        usage.inputTokens,
+        usage.outputTokens
+      )
 
       task.cost = {
-        aiTokens,
-        aiCost,
+        aiTokens: usage.inputTokens + usage.outputTokens,
+        aiCost: parseFloat(aiCost.toFixed(4)),
         processingTime,
       }
 
-      await task.save()
+      await this.saveTask(task)
 
       // 通知用户任务完成
       socketService.sendTaskCompleted(task.userId.toString(), taskId, {
@@ -209,7 +256,7 @@ class VideoProcessorService {
           stage: 'cancelled',
           message: '任务已被用户取消',
         }
-        await task.save()
+        await this.saveTask(task)
         socketService.sendTaskStatus(task.userId.toString(), taskId, 'cancelled')
       } else {
         logger.error(`Task ${taskId} failed:`, error)
@@ -220,7 +267,7 @@ class VideoProcessorService {
           message: error.message || '视频处理失败',
           details: error.stack,
         }
-        await task.save()
+        await this.saveTask(task)
 
         socketService.sendTaskFailed(task.userId.toString(), taskId, task.error)
       }
@@ -229,81 +276,73 @@ class VideoProcessorService {
       this.cancelledTasks.delete(taskId) // 清理取消标记
       this.pausedTasks.delete(taskId)    // 清理暂停标记
       this.taskStartTimes.delete(taskId) // 清理任务开始时间
+      this.aiUsage.delete(taskId)        // 清理用量统计
+      this.taskSaveChains.delete(taskId) // 清理 save 串行链
     }
   }
 
   private async analyzeVideo(task: ITask) {
     await this.updateProgress(task, 'analyzing', 0, 100)
-    
+
     logger.info(`Analyzing video for task ${task._id}`)
-    
+
     // 获取原始视频
     const video = await Video.findById(task.videoId)
     if (!video) {
       throw new Error('Source video not found')
     }
 
+    await this.updateProgress(task, 'analyzing', 10, 100)
+
+    // AI 视觉增强：默认在任务选择了 AI 模型时启用，可通过 aiVisionEnabled 显式关闭；
+    // 本地信号（运动强度 + 音频能量）始终运行，AI 失败不影响结果
+    const aiVisionEnabled = task.config.aiVisionEnabled ?? Boolean(task.config.aiModelId)
+    let aiConfig: AIServiceConfig = {}
+
+    if (aiVisionEnabled && task.config.aiModelId) {
+      // 显式选择 apiKey 字段（默认被 select: false 隐藏）
+      const aiModelDoc = await AIModel.findById(task.config.aiModelId).select('+apiKey')
+      if (aiModelDoc) {
+        aiConfig = {
+          apiKey: aiModelDoc.apiKey,
+          baseUrl: aiModelDoc.baseUrl,
+          model: aiModelDoc.modelId,
+        }
+        logger.info(`AI vision enhancement: ${aiModelDoc.name} (${aiModelDoc.provider}/${aiModelDoc.modelId})`)
+      }
+    }
+
     await this.updateProgress(task, 'analyzing', 20, 100)
 
-    // 1. AI 视觉分析（使用用户选择的 AI 模型）
-    let aiAnalysis = null
-    try {
-      // 获取AI模型配置
-      let aiConfig: AIServiceConfig = {}
-      
-      logger.info(`Task config aiModelId: ${task.config.aiModelId}`)
-      
-      if (task.config.aiModelId) {
-        // 显式选择 apiKey 字段（默认被 select: false 隐藏）
-        const aiModelDoc = await AIModel.findById(task.config.aiModelId).select('+apiKey')
-        logger.info(`AI Model Doc found: ${aiModelDoc ? 'YES' : 'NO'}`)
-        if (aiModelDoc) {
-          aiConfig = {
-            apiKey: aiModelDoc.apiKey,
-            baseUrl: aiModelDoc.baseUrl,
-            model: aiModelDoc.modelId,
-          }
-          logger.info(`Using AI model: ${aiModelDoc.name} (${aiModelDoc.provider}/${aiModelDoc.modelId})`)
-          logger.info(`API Key loaded: ${aiModelDoc.apiKey ? '✓' : '✗'}, Base URL: ${aiModelDoc.baseUrl || 'default'}`)
-        }
-      } else {
-        logger.warn(`No aiModelId in task config`)
-      }
-      
-      // 创建AI服务实例
-      const aiService = AIServiceFactory.getService(task.config.aiService, aiConfig)
-      
-      if (aiService) {
-        logger.info(`Using AI service: ${aiService.getName()} for video analysis`)
-        aiAnalysis = await aiService.analyzeVideo(video.filePath, {
-          extractFrames: true,
-          analyzeAudio: false,
-        })
-        logger.info(`AI analysis complete: ${aiAnalysis.highlights?.length || 0} highlights found`)
-        await this.updateProgress(task, 'analyzing', 60, 100)
-      }
-    } catch (error: any) {
-      logger.error(`AI analysis failed: ${error.message}`)
-      logger.warn('Continuing with fallback analysis...')
+    // 基于真实信号的完整分析（画面运动 + 音频能量 + 可选 AI 视觉抽帧）
+    const analysis = await clipAnalyzerService.analyzeVideoFull(video.filePath, {
+      sceneChange: true,
+      audioPeak: true,
+      aiAnalysis: aiVisionEnabled,
+      aiService: task.config.aiService,
+      aiConfig,
+      contentType: task.contentType,
+    })
+
+    await this.updateProgress(task, 'analyzing', 90, 100)
+
+    // 记录 AI 视觉分析用量（视觉调用按帧数估算：每帧约 850 输入 / 120 输出 token）
+    if (analysis.frameAnalysis.length > 0) {
+      this.recordAiUsage(
+        task._id.toString(),
+        analysis.frameAnalysis.length * 850,
+        analysis.frameAnalysis.length * 120
+      )
     }
 
-    // 2. 音频分析（使用 clip-analyzer 的增强功能）
-    let audioSegments: Array<{ startTime: number; endTime: number; score: number; reason: string }> = []
-    try {
-      logger.info('Analyzing audio peaks...')
-      const clipSegments = await clipAnalyzerService.analyzeVideo(video.filePath, {
-        sceneChange: false,
-        audioPeak: true,
-      })
-      audioSegments = clipSegments.filter(s => s.reason === '音频高潮')
-      logger.info(`Audio analysis complete: ${audioSegments.length} audio peaks found`)
-      await this.updateProgress(task, 'analyzing', 80, 100)
-    } catch (error: any) {
-      logger.warn(`Audio analysis failed: ${error.message}`)
-    }
-
-    // 3. 综合分析结果
-    const combinedHighlights = this.combineAnalysisResults(aiAnalysis, audioSegments)
+    const highlights = analysis.segments.slice(0, 20).map(segment => ({
+      startTime: segment.startTime,
+      endTime: segment.endTime,
+      score: segment.score,
+      reason: segment.reason,
+      tags: segment.tags || [],
+      source: segment.source,
+    }))
 
     await this.updateProgress(task, 'analyzing', 100, 100)
 
@@ -311,17 +350,18 @@ class VideoProcessorService {
     task.results = {
       ...task.results,
       analysis: {
-        duration: video.duration || 120,
-        highlights: combinedHighlights,
-        scenes: aiAnalysis?.scenes || [],
-        summary: aiAnalysis?.summary || '视频分析完成',
-        tags: aiAnalysis?.tags || [],
-        aiProvider: task.config.aiService,
+        duration: analysis.duration || video.duration || 0,
+        highlights,
+        scenes: analysis.sceneChanges,
+        summary: analysis.summary
+          || `检测到 ${analysis.sceneChanges.length} 个场景切换、${analysis.audioPeaks.length} 个音频高潮`,
+        tags: analysis.tags || [],
+        aiProvider: aiVisionEnabled ? task.config.aiService : 'local',
       },
     }
-    await task.save()
-    
-    logger.info(`Video analysis complete for task ${task._id}: ${combinedHighlights.length} total highlights`)
+    await this.saveTask(task)
+
+    logger.info(`Video analysis complete for task ${task._id}: ${highlights.length} total highlights`)
   }
 
   /**
@@ -419,6 +459,13 @@ class VideoProcessorService {
           maxHighlightDuration: 30,
         })
 
+        // 记录转录分析的 AI 用量（输入为转录全文，输出按摘要+片段列表估算）
+        this.recordAiUsageFromText(
+          task._id.toString(),
+          transcription.text,
+          analysisResult.summary + JSON.stringify(analysisResult.highlights)
+        )
+
         // 保存分析结果
         task.results = {
           ...task.results,
@@ -458,7 +505,7 @@ class VideoProcessorService {
       }
 
       await this.updateProgress(task, 'transcribing', 100, 100)
-      await task.save()
+      await this.saveTask(task)
 
       // 清理临时音频文件
       try {
@@ -476,51 +523,8 @@ class VideoProcessorService {
         ...task.results,
         speechAnalysis: undefined,
       }
-      await task.save()
+      await this.saveTask(task)
     }
-  }
-
-  /**
-   * 综合 AI 分析和音频分析结果
-   */
-  private combineAnalysisResults(
-    aiAnalysis: any,
-    audioSegments: any[]
-  ): any[] {
-    const highlights: any[] = []
-
-    // 1. 添加 AI 识别的精彩片段（权重 70%）
-    if (aiAnalysis?.highlights && Array.isArray(aiAnalysis.highlights)) {
-      highlights.push(...aiAnalysis.highlights.map((h: any) => ({
-        startTime: h.startTime || h.timestamp || 0,
-        endTime: h.endTime || (h.startTime || h.timestamp || 0) + 10,
-        score: (h.score || 0.8) * 0.7, // AI 权重 70%
-        reason: h.reason || h.description || 'AI 识别的精彩片段',
-        tags: h.tags || [],
-        source: 'ai',
-      })))
-    }
-
-    // 2. 添加音频高潮片段（权重 30%）
-    if (audioSegments && audioSegments.length > 0) {
-      highlights.push(...audioSegments.map((s: any) => ({
-        startTime: s.startTime,
-        endTime: s.endTime,
-        score: s.score * 0.3, // 音频权重 30%
-        reason: '音频高潮',
-        tags: ['音频'],
-        source: 'audio',
-      })))
-    }
-
-    // 3. 合并重叠的片段（提高评分）
-    const mergedHighlights = this.mergeOverlappingHighlights(highlights)
-
-    // 4. 按评分排序
-    mergedHighlights.sort((a, b) => b.score - a.score)
-
-    // 5. 限制最多返回 20 个精彩片段
-    return mergedHighlights.slice(0, 20)
   }
 
   /**
@@ -677,7 +681,7 @@ class VideoProcessorService {
         reason: clip.reason,
       })),
     }
-    await task.save()
+    await this.saveTask(task)
 
     logger.info(`Extracted ${bestClips.length} clips`)
   }
@@ -738,6 +742,7 @@ class VideoProcessorService {
 只返回标题文本，不要其他内容。`
 
           const titleResult = await aiService.generateText(titlePrompt)
+          this.recordAiUsageFromText(task._id.toString(), titlePrompt, titleResult.text)
           generated.title = titleResult.text.trim().replace(/^["'「『]|["'」』]$/g, '')
 
           await this.updateProgress(task, 'generating', 40, 100)
@@ -750,6 +755,7 @@ class VideoProcessorService {
 只返回描述文本，不要其他内容。`
 
           const descResult = await aiService.generateText(descPrompt)
+          this.recordAiUsageFromText(task._id.toString(), descPrompt, descResult.text)
           generated.description = descResult.text.trim()
 
           await this.updateProgress(task, 'generating', 50, 100)
@@ -770,6 +776,7 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
 
           if (aiService && typeof aiService.generateText === 'function') {
             const captionResult = await aiService.generateText(captionPrompt)
+            this.recordAiUsageFromText(task._id.toString(), captionPrompt, captionResult.text)
             const captionText = captionResult.text.trim()
 
             // 尝试解析JSON
@@ -871,7 +878,7 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
       ...task.results,
       generated,
     }
-    await task.save()
+    await this.saveTask(task)
 
     logger.info(`Content generated for task ${task._id}: title="${generated.title}"`)
   }
@@ -893,127 +900,222 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
     // 从数据库重新加载任务以确保获取最新的 results
     const refreshedTask = await Task.findById(task._id)
     const clips = refreshedTask?.results?.clips || task.results?.clips || []
+    const generated = refreshedTask?.results?.generated || task.results?.generated
 
-    logger.info(`🔍 [renderVideo] task.results keys: ${Object.keys(task.results || {}).join(', ')}`)
-    logger.info(`🔍 [renderVideo] clips from task: ${JSON.stringify(clips)}`)
-
-    // 获取防侵权配置
+    // 获取防侵权配置（同一任务的所有比例使用同一组变换参数）
     const antiCopyrightConfig = this.getAntiCopyrightConfig(task)
     if (antiCopyrightConfig.enabled) {
       logger.info(`Anti-copyright protection enabled with strength: ${task.config.antiCopyrightStrength || 'medium'}`)
     }
 
+    // 预加载背景音乐（所有比例共用）
+    const musicPath = await this.resolveMusicPath(task)
+
+    // 源视频是否有音轨（无音轨的录屏/GIF 需走纯视频链路）
+    const hasSourceAudio = await ffmpegService.hasAudioStream(video.filePath)
+    if (!hasSourceAudio) {
+      logger.info('Source video has no audio stream, using video-only pipeline')
+    }
+
     // 处理每个输出比例
     for (let i = 0; i < outputRatios.length; i++) {
       const ratio = outputRatios[i]
-      const outputFilename = `${task._id}_${ratio.replace(':', '-')}.mp4`
-      const thumbnailFilename = `${task._id}_${ratio.replace(':', '-')}_thumb.jpg`
+      const ratioSafe = ratio.replace(':', '-')
+      const outputFilename = `${task._id}_${ratioSafe}.mp4`
+      const thumbnailFilename = `${task._id}_${ratioSafe}_thumb.jpg`
+      const tempFiles: string[] = []
+
+      const reportProgress = async (stagePercent: number) => {
+        const overall = Math.floor(((i + stagePercent / 100) / outputRatios.length) * 100)
+        await this.updateProgress(task, 'rendering', overall, 100)
+      }
 
       try {
-        let outputPath: string
-        let tempOutputPath: string | null = null
+        const { width, height } = ffmpegService.getRatioDimensions(ratio)
+        let workingPath: string
+        let transitionOverlap = 0
+        // 每个片段提取后的实测时长（供字幕时间轴重映射，消除标称时长偏差）
+        let clipDurations: number[] = []
 
-        // 如果有精彩片段，先提取并合并片段
         if (clips.length > 0) {
-          logger.info(`Extracting and merging ${clips.length} highlight clips`)
-
-          // 提取每个精彩片段
+          // 1. 提取并归一化每个片段（统一分辨率/帧率，为转场合并做准备）
+          logger.info(`Extracting ${clips.length} highlight clips for ${ratio}`)
           const clipPaths: string[] = []
           for (let j = 0; j < clips.length; j++) {
             const clip = clips[j]
-            const clipFilename = `${task._id}_clip_${j}.mp4`
             const clipPath = await ffmpegService.extractClip(
               video.filePath,
-              clipFilename,
+              `${task._id}_${ratioSafe}_clip_${j}.mp4`,
               clip.start,
-              clip.end - clip.start
+              clip.end - clip.start,
+              { width, height, fps: 30, includeAudio: hasSourceAudio }
             )
             clipPaths.push(clipPath)
+            clipDurations.push(await ffmpegService.getMediaDuration(clipPath))
+            await reportProgress(Math.floor(((j + 1) / clips.length) * 30))
           }
+          tempFiles.push(...clipPaths)
 
-          // 合并所有片段并应用比例
-          const mergedFilename = antiCopyrightConfig.enabled
-            ? `${task._id}_${ratio.replace(':', '-')}_temp.mp4`
-            : outputFilename
+          // 2. 合并片段（按配置应用转场，失败时降级为直接拼接）
+          const transitionStyle = task.config.transitionStyle || 'fade'
+          const mergedFilename = `${task._id}_${ratioSafe}_merged.mp4`
 
-          tempOutputPath = await ffmpegService.mergeAndProcessClips(
-            clipPaths,
-            mergedFilename,
-            {
-              ratio,
-              maxDuration: task.config.maxDuration,
-            },
-            (progress) => {
-              const overallProgress = Math.floor((i / outputRatios.length + progress / 100 / outputRatios.length) * 70)
-              this.updateProgress(task, 'rendering', overallProgress, 100)
-            }
-          )
-
-          // 清理临时片段文件
-          for (const clipPath of clipPaths) {
+          if (clipPaths.length > 1 && transitionStyle !== 'none') {
             try {
-              await ffmpegService.deleteFile(clipPath)
-            } catch (err) {
-              logger.warn(`Failed to delete temp clip: ${clipPath}`)
+              const merged = await ffmpegService.mergeClipsWithTransitions(
+                clipPaths,
+                mergedFilename,
+                {
+                  transition: transitionStyle,
+                  maxDuration: task.config.maxDuration,
+                  hasAudio: hasSourceAudio,
+                }
+              )
+              workingPath = merged.outputPath
+              transitionOverlap = merged.transitionDuration
+              clipDurations = merged.clipDurations
+              logger.info(`Merged with ${transitionStyle} transitions (overlap=${transitionOverlap}s)`)
+            } catch (error: any) {
+              logger.warn(`Transition merge failed, falling back to concat: ${error.message}`)
+              workingPath = await ffmpegService.mergeClips(clipPaths, mergedFilename)
+            }
+          } else {
+            workingPath = await ffmpegService.mergeClips(clipPaths, mergedFilename)
+          }
+          tempFiles.push(workingPath)
+
+          // 直接拼接不支持时长上限，超出时精确裁剪
+          if (task.config.maxDuration) {
+            const mergedDuration = await ffmpegService.getMediaDuration(workingPath)
+            if (mergedDuration > task.config.maxDuration + 0.25) {
+              logger.info(`Merged duration ${mergedDuration.toFixed(1)}s exceeds max ${task.config.maxDuration}s, trimming`)
+              workingPath = await ffmpegService.trimVideo(
+                workingPath,
+                `${task._id}_${ratioSafe}_trimmed.mp4`,
+                task.config.maxDuration
+              )
+              tempFiles.push(workingPath)
             }
           }
-
-          outputPath = tempOutputPath
         } else {
           // 没有精彩片段，直接处理整个视频
           logger.info('No highlight clips found, processing entire video')
-          const processedFilename = antiCopyrightConfig.enabled
-            ? `${task._id}_${ratio.replace(':', '-')}_temp.mp4`
-            : outputFilename
-
-          tempOutputPath = await ffmpegService.processVideo(
+          workingPath = await ffmpegService.processVideo(
             video.filePath,
-            processedFilename,
-            {
-              ratio,
-              maxDuration: task.config.maxDuration,
-            },
-            (progress) => {
-              const overallProgress = Math.floor((i / outputRatios.length + progress / 100 / outputRatios.length) * 70)
-              this.updateProgress(task, 'rendering', overallProgress, 100)
-            }
+            `${task._id}_${ratioSafe}_base.mp4`,
+            { ratio, maxDuration: task.config.maxDuration },
+            (progress) => { void reportProgress(Math.floor(progress * 0.4)) }
           )
-
-          outputPath = tempOutputPath
+          tempFiles.push(workingPath)
         }
 
-        // 应用防侵权变换
-        if (antiCopyrightConfig.enabled && tempOutputPath) {
+        await reportProgress(45)
+
+        // 3. 防侵权变换（画面/色彩/变速等，变速会压缩输出时间轴）
+        const speedFactor = antiCopyrightConfig.enabled
+          ? (antiCopyrightConfig.speedFactor || 1)
+          : 1
+
+        if (antiCopyrightConfig.enabled) {
           logger.info(`Applying anti-copyright transform for ${ratio}`)
-          await this.updateProgress(task, 'rendering', 70 + (i / outputRatios.length) * 25, 100)
-
-          const finalOutputPath = tempOutputPath.replace('_temp.mp4', '.mp4')
+          const acPath = ffmpegService.getOutputFilePath('videos', `${task._id}_${ratioSafe}_ac.mp4`)
           await videoEffectsService.applyAntiCopyrightTransform(
-            tempOutputPath,
-            finalOutputPath,
-            antiCopyrightConfig
+            workingPath,
+            acPath,
+            antiCopyrightConfig,
+            { hasAudio: hasSourceAudio }
           )
-
-          // 删除临时文件
-          try {
-            await ffmpegService.deleteFile(tempOutputPath)
-          } catch (err) {
-            logger.warn(`Failed to delete temp file: ${tempOutputPath}`)
-          }
-
-          outputPath = finalOutputPath
+          workingPath = acPath
+          tempFiles.push(acPath)
         }
 
-        // 生成缩略图
-        await ffmpegService.generateThumbnail(
-          outputPath,
-          thumbnailFilename,
-          1
-        )
+        await reportProgress(65)
+
+        // 4. 字幕烧录：把原视频时间轴的解说词重映射到成片时间轴
+        const captions = generated?.captions || []
+        if (task.config.subtitleEnabled && captions.length > 0) {
+          const sourceClips: SourceClip[] = clips.length > 0
+            ? clips.map((c: any) => ({ start: c.start, end: c.end }))
+            : [{ start: 0, end: video.duration || task.results?.analysis?.duration || 0 }]
+
+          const outputCaptions = buildOutputCaptions(captions, sourceClips, {
+            transitionOverlap,
+            speedFactor,
+            clipDurations: clips.length > 0 ? clipDurations : undefined,
+          })
+
+          if (outputCaptions.length > 0) {
+            logger.info(`Burning ${outputCaptions.length} captions into ${ratio} output`)
+            const subtitledPath = await ffmpegService.addSubtitlesToVideo(
+              workingPath,
+              outputCaptions,
+              `${task._id}_${ratioSafe}_sub.mp4`
+            )
+            workingPath = subtitledPath
+            tempFiles.push(subtitledPath)
+          }
+        }
+
+        await reportProgress(75)
+
+        // 当前成片是否已有音轨（决定后续混音方式）
+        let outputHasAudio = hasSourceAudio
+
+        // 5. TTS 配音混音（有原声时压低原声叠加，无原声时直接作为音轨）
+        if (generated?.voiceover?.audioPath) {
+          try {
+            logger.info(`Mixing voiceover into ${ratio} output`)
+            const voicedPath = await ffmpegService.mergeAudioWithVideo(
+              workingPath,
+              generated.voiceover.audioPath,
+              `${task._id}_${ratioSafe}_vo.mp4`,
+              { replaceAudio: !outputHasAudio, audioVolume: 1.0, originalVolume: 0.3 }
+            )
+            workingPath = voicedPath
+            tempFiles.push(voicedPath)
+            outputHasAudio = true
+          } catch (error: any) {
+            logger.warn(`Voiceover mix failed, keeping original audio: ${error.message}`)
+          }
+        }
+
+        await reportProgress(85)
+
+        // 6. 背景音乐（循环铺底，低音量混合）
+        if (musicPath) {
+          try {
+            logger.info(`Mixing background music into ${ratio} output`)
+            const musicMixedPath = ffmpegService.getOutputFilePath('videos', `${task._id}_${ratioSafe}_bgm.mp4`)
+            await videoEffectsService.addBackgroundMusic(
+              workingPath,
+              musicMixedPath,
+              musicPath,
+              0.25,
+              1.0,
+              { loop: true, videoHasAudio: outputHasAudio }
+            )
+            workingPath = musicMixedPath
+            tempFiles.push(musicMixedPath)
+            outputHasAudio = true
+          } catch (error: any) {
+            logger.warn(`Background music mix failed: ${error.message}`)
+          }
+        }
+
+        await reportProgress(92)
+
+        // 7. 落盘为最终文件名，生成缩略图
+        const finalPath = ffmpegService.getOutputFilePath('videos', outputFilename)
+        if (workingPath !== finalPath) {
+          const fs = await import('fs')
+          await fs.promises.copyFile(workingPath, finalPath)
+        }
+
+        await ffmpegService.generateThumbnail(finalPath, thumbnailFilename, 1)
 
         // 获取文件信息
-        const fileSize = await ffmpegService.getFileSize(outputPath)
-        const metadata = await ffmpegService.getMetadata(outputPath)
+        const fileSize = await ffmpegService.getFileSize(finalPath)
+        const metadata = await ffmpegService.getMetadata(finalPath)
 
         renderResults.push({
           ratio,
@@ -1026,10 +1128,16 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
           antiCopyrightApplied: antiCopyrightConfig.enabled,
         })
 
+        await reportProgress(100)
         logger.info(`Video rendered successfully: ${outputFilename}`)
       } catch (error: any) {
         logger.error(`Failed to render video for ratio ${ratio}:`, error)
         // 继续处理其他比例
+      } finally {
+        // 清理本比例的所有中间文件
+        for (const tempFile of tempFiles) {
+          await ffmpegService.cleanup(tempFile)
+        }
       }
     }
 
@@ -1038,9 +1146,31 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
       ...task.results,
       outputs: renderResults,
     }
-    await task.save()
+    await this.saveTask(task)
 
-    logger.info(`🔍 [renderVideo] Final task.results: ${JSON.stringify(task.results)}`)
+    logger.info(`Rendering complete for task ${task._id}: ${renderResults.length}/${outputRatios.length} outputs`)
+  }
+
+  /**
+   * 解析任务配置的背景音乐文件路径（未启用或文件缺失时返回 null）
+   */
+  private async resolveMusicPath(task: ITask): Promise<string | null> {
+    if (!task.config.musicEnabled || !task.config.musicId) {
+      return null
+    }
+    try {
+      const music = await Music.findById(task.config.musicId)
+      if (!music?.filePath) {
+        logger.warn(`Music ${task.config.musicId} not found, skipping background music`)
+        return null
+      }
+      const fs = await import('fs')
+      await fs.promises.access(music.filePath)
+      return music.filePath
+    } catch {
+      logger.warn(`Music file inaccessible for task ${task._id}, skipping background music`)
+      return null
+    }
   }
 
   /**
@@ -1083,14 +1213,37 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
 
   private async finalize(task: ITask) {
     await this.updateProgress(task, 'finalizing', 0, 100)
-    
+
     logger.info(`Finalizing task ${task._id}`)
-    
-    // 模拟最终处理
-    for (let i = 0; i <= 100; i += 25) {
-      await this.sleep(400)
-      await this.updateProgress(task, 'finalizing', i, 100)
+
+    const outputs = task.results?.outputs || []
+    if (outputs.length === 0) {
+      throw new Error('渲染阶段未产出任何视频文件')
     }
+
+    // 校验每个输出文件真实存在且非空
+    const fs = await import('fs')
+    for (let i = 0; i < outputs.length; i++) {
+      const output = outputs[i]
+      const filename = output.outputPath.split('/').pop() || ''
+      const filePath = ffmpegService.getOutputFilePath('videos', filename)
+
+      const stats = await fs.promises.stat(filePath).catch(() => null)
+      if (!stats || stats.size === 0) {
+        throw new Error(`输出文件校验失败: ${filename}`)
+      }
+
+      await this.updateProgress(task, 'finalizing', Math.floor(((i + 1) / outputs.length) * 80), 100)
+    }
+
+    // 清理配音临时音频（已混入成片）
+    const voiceoverPath = task.results?.generated?.voiceover?.audioPath
+    if (voiceoverPath) {
+      await fs.promises.unlink(voiceoverPath).catch(() => {})
+    }
+
+    await this.updateProgress(task, 'finalizing', 100, 100)
+    logger.info(`Task ${task._id} finalized: ${outputs.length} outputs verified`)
   }
 
   private async updateProgress(task: ITask, stage: string, current: number, total: number) {
@@ -1123,7 +1276,7 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
       estimatedTimeRemaining,
       startedAt: task.progress?.startedAt || new Date(),
     }
-    await task.save()
+    await this.saveTask(task)
 
     // 实时推送进度
     socketService.sendTaskProgress(task.userId.toString(), taskId, task.progress)

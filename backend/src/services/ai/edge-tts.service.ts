@@ -7,6 +7,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { IAIService, VideoAnalysisResult, TextGenerationResult, TTSResult, AIServiceConfig, FrameAnalysisResult } from './ai-service.interface'
+import { ffmpegService } from '../ffmpeg.service'
 import { logger } from '../../utils/logger'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -148,19 +149,19 @@ export class EdgeTTSService implements IAIService {
             // 检查文件是否生成
             const stats = await fs.stat(audioPath)
 
-            // 估算音频时长（中文约每字 0.3 秒，英文约每词 0.4 秒）
-            const isChinese = /[\u4e00-\u9fa5]/.test(text)
+            // 用 ffprobe 实测音频时长；探测失败时按字数估算兜底
             let duration: number
-            if (isChinese) {
-              const chineseChars = text.replace(/[^\u4e00-\u9fa5]/g, '').length
-              const otherChars = text.length - chineseChars
-              duration = (chineseChars * 0.3 + otherChars * 0.1) / speed
-            } else {
-              const words = text.split(/\s+/).length
-              duration = (words * 0.4) / speed
+            try {
+              duration = await ffmpegService.getMediaDuration(audioPath)
+            } catch {
+              const isChinese = /[\u4e00-\u9fa5]/.test(text)
+              duration = isChinese
+                ? (text.replace(/[^\u4e00-\u9fa5]/g, '').length * 0.3) / speed
+                : (text.split(/\s+/).length * 0.4) / speed
+              logger.warn('ffprobe duration failed, using estimated TTS duration')
             }
 
-            logger.info(`Edge TTS generated: ${audioPath} (${stats.size} bytes, ~${duration.toFixed(1)}s)`)
+            logger.info(`Edge TTS generated: ${audioPath} (${stats.size} bytes, ${duration.toFixed(1)}s)`)
 
             resolve({
               audioPath,

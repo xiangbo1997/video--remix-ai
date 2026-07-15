@@ -150,6 +150,19 @@ export class CostCalculatorService {
   }
 
   /**
+   * 按实际用量计算成本（美元）
+   * @param modelId 模型 ID（未知模型使用保守默认定价）
+   */
+  public calculateActualCost(
+    modelId: string,
+    inputTokens: number,
+    outputTokens: number
+  ): number {
+    const pricing = this.getModelPricing(modelId)
+    return (inputTokens / 1000) * pricing.input + (outputTokens / 1000) * pricing.output
+  }
+
+  /**
    * 计算任务成本
    */
   public async estimateTaskCost(

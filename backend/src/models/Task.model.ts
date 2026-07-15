@@ -19,6 +19,7 @@ export interface ITask extends Document {
     aiService: string
     aiModel?: string
     aiModelId?: Types.ObjectId
+    aiVisionEnabled?: boolean        // 是否启用 AI 视觉抽帧分析（默认跟随是否选择了 AI 模型）
     temperature?: number
     highlightCount?: number
     transitionStyle?: string
@@ -122,6 +123,10 @@ export interface ITask extends Document {
         timestamp: number
         text: string
       }>
+      voiceover?: {
+        audioPath: string
+        duration: number
+      }
     }
     outputs?: Array<{
       ratio: string
@@ -186,6 +191,7 @@ const taskSchema = new Schema<ITask>(
       },
       aiModel: String,
       aiModelId: Schema.Types.ObjectId,
+      aiVisionEnabled: Boolean,
       temperature: Number,
       highlightCount: Number,
       transitionStyle: String,

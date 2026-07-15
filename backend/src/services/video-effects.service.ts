@@ -257,23 +257,43 @@ export class VideoEffectsService {
   
   /**
    * 添加背景音乐
+   * @param options.loop 音乐短于视频时循环铺底
+   * @param options.videoHasAudio 视频无音轨时置 false，直接以音乐作为唯一音轨
    */
   async addBackgroundMusic(
     inputPath: string,
     outputPath: string,
     musicPath: string,
     musicVolume: number = 0.3,
-    videoVolume: number = 1.0
+    videoVolume: number = 1.0,
+    options: { loop?: boolean; videoHasAudio?: boolean } = {}
   ): Promise<string> {
+    const videoHasAudio = options.videoHasAudio !== false
+
     return new Promise((resolve, reject) => {
-      ffmpeg(inputPath)
-        .input(musicPath)
-        .complexFilter([
-          `[0:a]volume=${videoVolume}[a0]`,
-          `[1:a]volume=${musicVolume}[a1]`,
-          `[a0][a1]amix=inputs=2:duration=first[aout]`
-        ])
-        .outputOptions(['-map 0:v', '-map [aout]'])
+      let command = ffmpeg(inputPath).input(musicPath)
+
+      if (options.loop) {
+        // -stream_loop 作用于最后添加的输入（音乐），amix duration=first 保证以视频时长为准
+        command = command.inputOptions(['-stream_loop', '-1'])
+      }
+
+      if (videoHasAudio) {
+        command = command
+          .complexFilter([
+            `[0:a]volume=${videoVolume}[a0]`,
+            `[1:a]volume=${musicVolume}[a1]`,
+            `[a0][a1]amix=inputs=2:duration=first[aout]`
+          ])
+          .outputOptions(['-map 0:v', '-map [aout]'])
+      } else {
+        // 视频无音轨：音乐直接作为音轨，-shortest 以视频时长截断循环音乐
+        command = command
+          .complexFilter([`[1:a]volume=${musicVolume}[aout]`])
+          .outputOptions(['-map 0:v', '-map [aout]', '-shortest'])
+      }
+
+      command
         .videoCodec('libx264')
         .audioCodec('aac')
         .on('end', () => {
@@ -699,7 +719,8 @@ export class VideoEffectsService {
   async applyAntiCopyrightTransform(
     inputPath: string,
     outputPath: string,
-    config: AntiCopyrightConfig
+    config: AntiCopyrightConfig,
+    options: { hasAudio?: boolean } = {}
   ): Promise<string> {
     if (!config.enabled) {
       // 如果未启用，直接复制文件
@@ -707,6 +728,8 @@ export class VideoEffectsService {
       await fs.promises.copyFile(inputPath, outputPath)
       return outputPath
     }
+
+    const hasAudio = options.hasAudio !== false
 
     const videoFilters: string[] = []
     const audioFilters: string[] = []
@@ -823,8 +846,8 @@ export class VideoEffectsService {
         command = command.videoFilters(videoFilters)
       }
 
-      // 应用音频滤镜
-      if (audioFilters.length > 0) {
+      // 应用音频滤镜（视频无音轨时跳过，避免滤镜链初始化失败）
+      if (hasAudio && audioFilters.length > 0) {
         command = command.audioFilters(audioFilters)
       }
 

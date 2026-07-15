@@ -116,6 +116,7 @@ export async function createTask(req: Request, res: Response, next: NextFunction
       aiService,
       aiModel,
       aiModelId: config.aiModelId,
+      aiVisionEnabled: config.aiVisionEnabled,
       temperature: config.temperature || 0.7,
       highlightCount: config.highlightCount || 5,
       transitionStyle: config.transitionStyle || 'fade',
