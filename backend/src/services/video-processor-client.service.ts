@@ -124,6 +124,18 @@ interface ExtractClipResponse {
   duration: number
 }
 
+/** 单帧人脸检测结果 */
+export interface FaceSample {
+  timestamp: number
+  face_count: number
+  face_area: number
+}
+
+interface FaceDetectionResponse {
+  samples: FaceSample[]
+  frames_scanned: number
+}
+
 /**
  * Python 视频处理服务客户端
  */
@@ -170,11 +182,40 @@ class VideoProcessorClient {
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const response = await this.client.get('/health')
+      const response = await this.client.get('/health', { timeout: 3000 })
       return response.data.status === 'ok'
     } catch (error) {
       logger.error('[VideoProcessor] Health check failed:', error)
       return false
+    }
+  }
+
+  /**
+   * 人脸检测（OpenCV）
+   * 服务不可用或检测失败时返回空数组，不阻断分析流程
+   */
+  async detectFaces(
+    videoPath: string,
+    options: { interval?: number; maxSamples?: number } = {}
+  ): Promise<FaceSample[]> {
+    try {
+      const response = await this.client.post<FaceDetectionResponse>(
+        '/api/v1/analysis/faces',
+        {
+          video_path: videoPath,
+          interval: options.interval ?? 2,
+          max_samples: options.maxSamples ?? 120,
+        },
+        { timeout: 60000 }
+      )
+      logger.info(
+        `[VideoProcessor] Face detection: ${response.data.samples.length} samples ` +
+        `from ${response.data.frames_scanned} frames`
+      )
+      return response.data.samples
+    } catch (error: any) {
+      logger.warn(`[VideoProcessor] Face detection unavailable: ${error.message}`)
+      return []
     }
   }
 

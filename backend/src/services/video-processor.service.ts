@@ -1104,12 +1104,10 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
 
         await reportProgress(92)
 
-        // 7. 落盘为最终文件名，生成缩略图
-        const finalPath = ffmpegService.getOutputFilePath('videos', outputFilename)
-        if (workingPath !== finalPath) {
-          const fs = await import('fs')
-          await fs.promises.copyFile(workingPath, finalPath)
-        }
+        // 7. 落盘为最终文件名（有音轨时做响度归一化，抹平片段间音量差），生成缩略图
+        const finalPath = await ffmpegService.finalizeOutput(workingPath, outputFilename, {
+          normalizeAudio: outputHasAudio,
+        })
 
         await ffmpegService.generateThumbnail(finalPath, thumbnailFilename, 1)
 

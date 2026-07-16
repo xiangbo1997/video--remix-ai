@@ -54,6 +54,20 @@ describe('buildScoreCurve', () => {
     // 恒定响度 → 全部 0.5，不产生峰值
     expect(new Set(components.audio).size).toBe(1)
   })
+
+  it('人脸出镜区间的评分应高于无人区间', () => {
+    // 每 2 秒一个采样：20-30 秒有人脸，其余补零
+    const faces = []
+    for (let t = 0; t < 60; t += 2) {
+      faces.push({ timestamp: t, value: t >= 20 && t < 30 ? 0.7 : 0 })
+    }
+
+    const { curve, components } = buildScoreCurve({ duration: 60, faces })
+
+    expect(components.faces).not.toBeNull()
+    expect(curve[25]).toBeGreaterThan(curve[5] + 0.2)
+    expect(curve[25]).toBeGreaterThan(curve[50] + 0.2)
+  })
 })
 
 describe('extractHighlightSegments', () => {

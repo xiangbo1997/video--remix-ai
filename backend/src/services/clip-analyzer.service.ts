@@ -1,4 +1,5 @@
 import { ffmpegService, SceneChange, AudioPeak } from './ffmpeg.service'
+import { videoProcessorClient, FaceSample } from './video-processor-client.service'
 import { AIServiceFactory } from './ai/ai-factory.service'
 import { FrameAnalysisResult, AIServiceConfig } from './ai/ai-service.interface'
 import {
@@ -11,6 +12,9 @@ import {
 import { logger } from '../utils/logger'
 import path from 'path'
 
+// 人脸检测采样间隔（秒）
+const FACE_SAMPLE_INTERVAL = 2
+
 /**
  * 精彩片段信息
  */
@@ -20,7 +24,7 @@ export interface ClipSegment {
   duration: number        // 片段时长（秒）
   score: number           // 精彩程度评分 (0-1)
   reason: string          // 识别原因
-  source: 'scene' | 'audio' | 'ai' | 'custom'  // 来源
+  source: 'scene' | 'audio' | 'ai' | 'face' | 'custom'  // 来源
   description?: string    // 内容描述
   tags?: string[]         // 标签
 }
@@ -31,6 +35,7 @@ export interface ClipSegment {
 export interface AnalysisOptions {
   sceneChange?: boolean           // 是否启用画面运动/场景变化检测
   audioPeak?: boolean             // 是否启用音频高潮检测
+  faceDetection?: boolean         // 是否启用人脸检测（依赖 video-processor 服务，不可用时自动跳过）
   aiAnalysis?: boolean            // 是否启用AI视觉分析
   aiService?: string              // AI服务名称 (ollama/claude/openai)
   aiConfig?: AIServiceConfig      // AI服务配置
@@ -89,6 +94,7 @@ export class ClipAnalyzerService {
     const {
       sceneChange = true,
       audioPeak = true,
+      faceDetection = true,
       aiAnalysis = false,
       aiService = 'ollama',
       aiConfig,
@@ -107,14 +113,18 @@ export class ClipAnalyzerService {
     logger.info(`Video duration: ${duration}s, analyzing with options:`, {
       sceneChange,
       audioPeak,
+      faceDetection,
       aiAnalysis,
       contentType
     })
 
-    // 1. 并行收集真实信号（各一遍 ffmpeg 扫描）
-    const [motionSamples, audioEnergySamples] = await Promise.all([
+    // 1. 并行收集真实信号（ffmpeg 扫描 + OpenCV 人脸检测，人脸服务不可用时自动降级为空）
+    const [motionSamples, audioEnergySamples, faceSamples] = await Promise.all([
       sceneChange ? ffmpegService.analyzeMotion(videoPath) : Promise.resolve([]),
       audioPeak ? ffmpegService.analyzeAudioEnergy(videoPath) : Promise.resolve([]),
+      faceDetection
+        ? videoProcessorClient.detectFaces(videoPath, { interval: FACE_SAMPLE_INTERVAL })
+        : Promise.resolve([]),
     ])
 
     // 2. 从运动信号中派生场景切换点（真实 scene_score，供边界吸附与前端展示）
@@ -142,6 +152,11 @@ export class ClipAnalyzerService {
     }
 
     // 4. 融合信号为评分曲线，提取精彩片段
+    const faceSignal = this.faceSamplesToSignal(faceSamples, duration)
+    if (faceSamples.length > 0) {
+      logger.info(`Face detection: ${faceSamples.length} face-present samples`)
+    }
+
     const scoreCurve = buildScoreCurve({
       duration,
       motion: motionSamples.length > 0
@@ -151,6 +166,7 @@ export class ClipAnalyzerService {
       aiFrames: frameAnalysis.length > 0
         ? frameAnalysis.map(f => ({ timestamp: f.timestamp, value: f.highlightScore }))
         : undefined,
+      faces: faceSignal,
     })
 
     const windows = extractHighlightSegments(scoreCurve, {
@@ -198,6 +214,38 @@ export class ClipAnalyzerService {
       summary,
       tags
     }
+  }
+
+  /**
+   * 把人脸检测采样转换为评分信号
+   * 采样点之间会被线性插值，因此为无人脸的采样时刻补零，避免跨间隙误插值
+   * 评分构成：出镜基础分 0.3 + 人数分（每张脸 0.1，上限 4）+ 画面占比分（特写更高）
+   */
+  private faceSamplesToSignal(
+    faceSamples: FaceSample[],
+    duration: number
+  ): SignalSample[] | undefined {
+    if (faceSamples.length === 0) return undefined
+
+    const byTimestamp = new Map<number, FaceSample>()
+    for (const sample of faceSamples) {
+      byTimestamp.set(Math.round(sample.timestamp / FACE_SAMPLE_INTERVAL), sample)
+    }
+
+    const signal: SignalSample[] = []
+    for (let t = 0; t < duration; t += FACE_SAMPLE_INTERVAL) {
+      const sample = byTimestamp.get(Math.round(t / FACE_SAMPLE_INTERVAL))
+      if (sample) {
+        const value = Math.min(
+          1,
+          0.3 + 0.1 * Math.min(sample.face_count, 4) + 3 * Math.min(sample.face_area, 0.2)
+        )
+        signal.push({ timestamp: t, value })
+      } else {
+        signal.push({ timestamp: t, value: 0 })
+      }
+    }
+    return signal
   }
 
   /**
@@ -279,10 +327,11 @@ export class ClipAnalyzerService {
     window: HighlightWindow,
     frameAnalysis: FrameAnalysisResult[]
   ): ClipSegment {
-    const contributions: Array<{ key: 'scene' | 'audio' | 'ai'; label: string; value: number }> = [
+    const contributions: Array<{ key: 'scene' | 'audio' | 'ai' | 'face'; label: string; value: number }> = [
       { key: 'scene' as const, label: '画面高能', value: window.components.motion },
       { key: 'audio' as const, label: '音频高潮', value: window.components.audio },
       { key: 'ai' as const, label: 'AI识别精彩', value: window.components.ai },
+      { key: 'face' as const, label: '人物出镜', value: window.components.faces },
     ].sort((a, b) => b.value - a.value)
 
     const top = contributions[0]

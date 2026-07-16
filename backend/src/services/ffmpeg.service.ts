@@ -337,6 +337,52 @@ export class FFmpegService {
   }
 
   /**
+   * 成片落盘：视频流直接 copy，可选对音频做 EBU R128 响度归一化
+   * loudnorm I=-16 是短视频平台的通用目标响度，混剪片段间音量差会被抹平
+   */
+  async finalizeOutput(
+    inputPath: string,
+    outputFilename: string,
+    options: { normalizeAudio?: boolean } = {}
+  ): Promise<string> {
+    const outputPath = path.join(this.outputDir, 'videos', outputFilename)
+
+    if (!options.normalizeAudio) {
+      await fs.promises.copyFile(inputPath, outputPath)
+      return outputPath
+    }
+
+    return new Promise((resolve, reject) => {
+      ffmpeg(inputPath)
+        .outputOptions([
+          '-c:v', 'copy',
+          '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+          '-c:a', 'aac',
+          '-b:a', '192k',
+          '-movflags', '+faststart',
+        ])
+        .on('start', (cmd) => {
+          logger.info(`Finalizing with loudness normalization: ${cmd}`)
+        })
+        .on('end', () => {
+          logger.info(`Output finalized: ${outputPath}`)
+          resolve(outputPath)
+        })
+        .on('error', async (err) => {
+          // 归一化失败不阻断出片，降级为直接拷贝
+          logger.warn(`Loudness normalization failed, copying as-is: ${err.message}`)
+          try {
+            await fs.promises.copyFile(inputPath, outputPath)
+            resolve(outputPath)
+          } catch (copyErr) {
+            reject(copyErr)
+          }
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
    * 裁剪视频到指定时长（重编码保证剪切点精确）
    */
   async trimVideo(
@@ -377,6 +423,13 @@ export class FFmpegService {
   }
 
   /**
+   * random 转场模式的候选池：每个衔接点随机挑选，成片更有变化感
+   */
+  private static readonly TRANSITION_POOL: string[] = [
+    'fade', 'dissolve', 'wipeleft', 'slideleft', 'circleopen', 'smoothleft', 'radial', 'fadeblack',
+  ]
+
+  /**
    * 带转场效果合并多个片段
    * 使用 xfade（画面）+ acrossfade（音频）级联；
    * 要求所有片段已通过 extractClip 的 normalize 参数统一了分辨率/帧率/采样率。
@@ -398,7 +451,12 @@ export class FFmpegService {
     }
 
     const hasAudio = options.hasAudio !== false
+    const isRandom = options.transition === 'random'
     const transition = FFmpegService.TRANSITION_MAP[options.transition || 'fade'] || 'fade'
+    // random 模式下每个衔接点独立随机挑选转场
+    const pickTransition = (): string => isRandom
+      ? FFmpegService.TRANSITION_POOL[Math.floor(Math.random() * FFmpegService.TRANSITION_POOL.length)]
+      : transition
     const durations = await Promise.all(clipPaths.map(p => this.getMediaDuration(p)))
     const minDuration = Math.min(...durations)
 
@@ -422,7 +480,7 @@ export class FFmpegService {
       const outLabel = i === clipPaths.length - 2 ? '[vout]' : `[v${i + 1}]`
       offset += durations[i] - transitionDuration
       filters.push(
-        `${prevLabel}${nextLabel}xfade=transition=${transition}:duration=${transitionDuration}:offset=${offset.toFixed(3)}${outLabel}`
+        `${prevLabel}${nextLabel}xfade=transition=${pickTransition()}:duration=${transitionDuration}:offset=${offset.toFixed(3)}${outLabel}`
       )
     }
 

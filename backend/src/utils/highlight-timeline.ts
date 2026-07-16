@@ -19,18 +19,22 @@ export interface TimelineSignals {
   audioRms?: SignalSample[]
   /** AI 帧分析精彩度（0-1），稀疏采样 */
   aiFrames?: SignalSample[]
+  /** 人脸出镜信号（0-1，人数与画面占比合成），稀疏采样 */
+  faces?: SignalSample[]
 }
 
 export interface TimelineWeights {
   motion: number
   audio: number
   ai: number
+  faces: number
 }
 
 export const DEFAULT_TIMELINE_WEIGHTS: TimelineWeights = {
-  motion: 0.4,
-  audio: 0.35,
-  ai: 0.25,
+  motion: 0.3,
+  audio: 0.3,
+  ai: 0.2,
+  faces: 0.2,
 }
 
 export interface ScoreCurve {
@@ -41,6 +45,7 @@ export interface ScoreCurve {
     motion: number[] | null
     audio: number[] | null
     ai: number[] | null
+    faces: number[] | null
   }
 }
 
@@ -49,7 +54,7 @@ export interface HighlightWindow {
   endTime: number
   score: number
   /** 片段内各信号的平均贡献，用于生成"识别原因" */
-  components: { motion: number; audio: number; ai: number }
+  components: { motion: number; audio: number; ai: number; faces: number }
 }
 
 export interface ExtractOptions {
@@ -167,6 +172,13 @@ function buildAiCurve(samples: SignalSample[], seconds: number): number[] | null
 }
 
 /**
+ * 人脸信号：稀疏采样点线性插值（复用 AI 曲线的插值逻辑，值已归一化 0-1）
+ */
+function buildFacesCurve(samples: SignalSample[], seconds: number): number[] | null {
+  return buildAiCurve(samples, seconds)
+}
+
+/**
  * 构建每秒综合评分曲线
  * 缺失的信号会被剔除，剩余信号权重按比例重新归一化
  */
@@ -179,11 +191,13 @@ export function buildScoreCurve(
   const motion = signals.motion ? buildMotionCurve(signals.motion, seconds) : null
   const audio = signals.audioRms ? buildAudioCurve(signals.audioRms, seconds) : null
   const ai = signals.aiFrames ? buildAiCurve(signals.aiFrames, seconds) : null
+  const faces = signals.faces ? buildFacesCurve(signals.faces, seconds) : null
 
   const active: Array<{ curve: number[]; weight: number }> = []
   if (motion) active.push({ curve: motion, weight: weights.motion })
   if (audio) active.push({ curve: audio, weight: weights.audio })
   if (ai) active.push({ curve: ai, weight: weights.ai })
+  if (faces) active.push({ curve: faces, weight: weights.faces })
 
   const totalWeight = active.reduce((sum, item) => sum + item.weight, 0)
   const combined = new Array<number>(seconds).fill(0)
@@ -200,7 +214,7 @@ export function buildScoreCurve(
 
   return {
     curve: movingAverage(combined, 3),
-    components: { motion, audio, ai },
+    components: { motion, audio, ai, faces },
   }
 }
 
@@ -307,6 +321,7 @@ export function extractHighlightSegments(
         motion: meanInRange(scoreCurve.components.motion, startTime, endTime),
         audio: meanInRange(scoreCurve.components.audio, startTime, endTime),
         ai: meanInRange(scoreCurve.components.ai, startTime, endTime),
+        faces: meanInRange(scoreCurve.components.faces, startTime, endTime),
       },
     })
 
