@@ -31,9 +31,9 @@ async function seedUsers() {
     // await User.deleteMany({})
     // console.log('🗑️  Cleared existing users')
 
-    // 生成密码哈希
-    const adminPassword = await bcrypt.hash('admin123', 10)
-    const testPassword = await bcrypt.hash('test123', 10)
+    // 生成密码哈希（生产环境务必通过环境变量覆盖默认密码）
+    const adminPassword = await bcrypt.hash(process.env.ADMIN_PASSWORD || 'admin123', 10)
+    const testPassword = await bcrypt.hash(process.env.TEST_PASSWORD || 'test123', 10)
 
     // 创建默认账号
     const defaultUsers = [

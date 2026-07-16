@@ -1,0 +1,140 @@
+# ==========================================
+# Video Remix AI - 单机精简部署配置
+# 适用于内存 ≤8G 的共享服务器：
+# - 不含 celery-worker / ai-service（Python 全量管线未接入主链路）
+# - 不含捆绑 nginx（复用宿主机 nginx 反向代理）
+# - 仅前端容器对宿主暴露端口（127.0.0.1:3030）
+# 启动：docker compose -f docker-compose.deploy.yml --env-file .env.deploy up -d --build
+# ==========================================
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: videoremix-mongodb
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD}
+      MONGO_INITDB_DATABASE: videoremix
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - videoremix
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: videoremix-redis
+    restart: always
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    networks:
+      - videoremix
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: videoremix-backend
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      MONGODB_URI: mongodb://${MONGODB_USER:-admin}:${MONGODB_PASSWORD}@mongodb:27017/videoremix?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      VIDEO_PROCESSOR_URL: http://video-processor:8001
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE:-524288000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+      - outputs_data:/app/outputs
+    networks:
+      - videoremix
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  # 视频分析服务（当前仅提供 OpenCV 人脸检测；与后端共享上传卷以读取视频文件）
+  video-processor:
+    build:
+      context: ./video-processor
+      dockerfile: Dockerfile
+    container_name: videoremix-video-processor
+    restart: always
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]
+    environment:
+      ENVIRONMENT: production
+      PORT: 8001
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - uploads_data:/app/uploads:ro
+    networks:
+      - videoremix
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+        # 留空 → 前端运行时回退为同源连接（socket.service.ts）
+        VITE_WS_URL: ""
+    container_name: videoremix-frontend
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:3030:80"
+    networks:
+      - videoremix
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+volumes:
+  mongodb_data:
+  redis_data:
+  uploads_data:
+  outputs_data:
+
+networks:
+  videoremix:
+    driver: bridge

@@ -19,7 +19,9 @@ class SocketService {
       return
     }
 
-    const url = import.meta.env.VITE_WS_URL || 'http://localhost:3000'
+    // 生产环境默认同源连接（经反向代理转发 /socket.io），开发环境直连后端
+    const url = import.meta.env.VITE_WS_URL
+      || (import.meta.env.PROD ? window.location.origin : 'http://localhost:3000')
 
     this.socket = io(url, {
       auth: {

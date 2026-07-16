@@ -1,43 +1,35 @@
-# 生产环境 Dockerfile
-FROM node:20-alpine AS builder
+# 后端服务 Dockerfile
+# 说明：tsc 的 ESM 产物缺少 .js 扩展名无法直接由 node 运行，
+# 因此生产环境使用 tsx 直接运行 TypeScript 源码（与开发环境一致，行为可预期）。
+# 基础镜像用 debian-slim 而非 alpine：@ffmpeg-installer 的 linux-x64 二进制依赖 glibc。
+FROM node:20-bookworm-slim
 
 WORKDIR /app
 
-# 复制package文件
-COPY package*.json ./
+# edge-tts 提供免费 TTS 配音能力（可选依赖，缺失时代码自动降级）
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip \
+    && pip3 install --no-cache-dir --break-system-packages edge-tts \
+    && rm -rf /var/lib/apt/lists/*
 
-# 安装依赖
-RUN npm ci --only=production
+# 先装依赖以利用构建缓存
+COPY package*.json ./
+RUN npm ci
 
 # 复制源代码
 COPY . .
 
-# 构建TypeScript
-RUN npm run build
+# 创建运行时目录
+RUN mkdir -p uploads/videos uploads/thumbnails uploads/music \
+    outputs/videos outputs/thumbnails outputs/audio outputs/frames logs
 
-# 生产镜像
-FROM node:20-alpine
-
-WORKDIR /app
-
-# 复制依赖和构建文件
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package*.json ./
-
-# 创建uploads目录
-RUN mkdir -p uploads/videos uploads/thumbnails
-
-# 设置环境变量
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# 暴露端口
 EXPOSE 3000
 
-# 健康检查
-HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
+# 健康检查（后端在根路径提供 /health）
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD node -e "require('http').get('http://localhost:3000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"
 
-# 启动应用
-CMD ["node", "dist/server.js"]
+CMD ["npx", "tsx", "src/server.ts"]
