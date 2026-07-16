@@ -5,7 +5,7 @@ import sys
 from contextlib import asynccontextmanager
 
 from config import settings
-from routes import video_routes, task_routes
+from routes import video_routes, task_routes, analysis_routes
 
 # Configure logger
 logger.remove()
@@ -61,6 +61,7 @@ async def health_check():
 # Include routes
 app.include_router(video_routes.router, prefix="/api/v1/video", tags=["Video"])
 app.include_router(task_routes.router, prefix="/api/v1/tasks", tags=["Tasks"])
+app.include_router(analysis_routes.router, prefix="/api/v1/analysis", tags=["Analysis"])
 
 if __name__ == "__main__":
     import uvicorn
