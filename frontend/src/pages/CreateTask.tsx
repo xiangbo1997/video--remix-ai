@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { videoService, Video, ClipSegment } from '@/services/video.service'
 import { taskService } from '@/services/task.service'
 import { templateService, Template } from '@/services/template.service'
+import { musicService, Music } from '@/services/music.service'
 import AIModelSelector from '@/components/AIModelSelector'
 import CostEstimator from '@/components/CostEstimator'
 import ClipPreview from '@/components/ClipPreview'
@@ -29,6 +30,11 @@ export default function CreateTask() {
     // 防侵权配置
     antiCopyrightEnabled: true,
     antiCopyrightStrength: 'medium' as 'low' | 'medium' | 'high',
+    // 剪辑效果配置
+    transitionStyle: 'fade',
+    aiVisionEnabled: true,
+    musicEnabled: false,
+    musicId: '',
   })
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null)
   const [selectedClips, setSelectedClips] = useState<ClipSegment[]>([])
@@ -41,6 +47,25 @@ export default function CreateTask() {
   const [featuredTemplates, setFeaturedTemplates] = useState<Template[]>([])
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null)
   const [loadingTemplates, setLoadingTemplates] = useState(false)
+
+  // 背景音乐列表（首次启用背景音乐时加载）
+  const [musicList, setMusicList] = useState<Music[]>([])
+  const [musicLoaded, setMusicLoaded] = useState(false)
+
+  const handleToggleMusic = async () => {
+    const enabled = !formData.musicEnabled
+    setFormData({ ...formData, musicEnabled: enabled })
+    if (enabled && !musicLoaded) {
+      try {
+        const featured = await musicService.getFeaturedMusic()
+        setMusicList(featured)
+        setMusicLoaded(true)
+      } catch {
+        // 音乐列表加载失败不阻断流程，仅不显示可选项
+        setMusicLoaded(true)
+      }
+    }
+  }
 
   // 从URL参数获取videoId或templateId
   useEffect(() => {
@@ -219,7 +244,12 @@ export default function CreateTask() {
           maxDuration: formData.maxDuration,
           aiModelId: formData.aiModelId,
           aiProvider: formData.aiProvider,
+          aiVisionEnabled: formData.aiVisionEnabled,
           subtitleEnabled: true,
+          // 剪辑效果配置
+          transitionStyle: formData.transitionStyle,
+          musicEnabled: formData.musicEnabled && Boolean(formData.musicId),
+          musicId: formData.musicEnabled && formData.musicId ? formData.musicId : undefined,
           // 语音分析配置
           speechAnalysisEnabled: formData.speechAnalysisEnabled,
           speechAnalysisConfig: formData.speechAnalysisEnabled ? formData.speechAnalysisConfig : undefined,
@@ -504,6 +534,110 @@ export default function CreateTask() {
                 }}
                 requiredCapability="videoAnalysis"
               />
+            </div>
+
+            {/* 剪辑效果 */}
+            <div className="mb-6">
+              <label className="block text-text-primary font-medium mb-3">剪辑效果</label>
+              <div className="bg-bg-primary rounded-lg p-4 border border-border-primary space-y-4">
+                {/* 转场样式 */}
+                <div>
+                  <div className="text-text-primary font-medium mb-2">转场样式</div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { value: 'fade', label: '淡入淡出' },
+                      { value: 'dissolve', label: '溶解' },
+                      { value: 'wipe', label: '划像' },
+                      { value: 'slide', label: '滑动' },
+                      { value: 'circle', label: '圆形展开' },
+                      { value: 'zoom', label: '缩放' },
+                      { value: 'random', label: '随机混搭' },
+                      { value: 'none', label: '无转场' },
+                    ].map((t) => (
+                      <button
+                        key={t.value}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, transitionStyle: t.value })}
+                        className={`px-3 py-2 text-sm rounded-lg border transition-all ${
+                          formData.transitionStyle === t.value
+                            ? 'border-brand-primary bg-brand-primary/10 text-brand-primary'
+                            : 'border-border-primary text-text-secondary hover:border-brand-primary/50'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* AI 视觉分析开关 */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-text-primary font-medium">AI 视觉抽帧分析</div>
+                    <div className="text-text-secondary text-sm">
+                      用所选 AI 模型分析画面内容提升识别精度（按量计费；关闭后仅用免费本地信号）
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, aiVisionEnabled: !formData.aiVisionEnabled })}
+                    className={`relative w-14 h-7 rounded-full transition-colors ${
+                      formData.aiVisionEnabled ? 'bg-brand-primary' : 'bg-bg-tertiary'
+                    }`}
+                  >
+                    <span
+                      className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                        formData.aiVisionEnabled ? 'translate-x-8' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* 背景音乐 */}
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-text-primary font-medium">背景音乐</div>
+                      <div className="text-text-secondary text-sm">循环铺底并自动与原声混音</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleMusic}
+                      className={`relative w-14 h-7 rounded-full transition-colors ${
+                        formData.musicEnabled ? 'bg-brand-primary' : 'bg-bg-tertiary'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                          formData.musicEnabled ? 'translate-x-8' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  {formData.musicEnabled && (
+                    <div className="mt-3">
+                      {musicList.length > 0 ? (
+                        <select
+                          value={formData.musicId}
+                          onChange={(e) => setFormData({ ...formData, musicId: e.target.value })}
+                          className="w-full bg-bg-tertiary border border-border-primary rounded-lg px-3 py-2 text-text-primary"
+                        >
+                          <option value="">请选择背景音乐</option>
+                          {musicList.map((music) => (
+                            <option key={music._id} value={music._id}>
+                              {music.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className="text-text-secondary text-sm">
+                          {musicLoaded ? '暂无可用音乐，请先在音乐库上传' : '加载音乐列表中...'}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* 成本预估 */}

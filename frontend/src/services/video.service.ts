@@ -35,7 +35,7 @@ export interface ClipSegment {
   duration: number
   score: number
   reason: string
-  source: 'scene' | 'audio' | 'ai' | 'custom'
+  source: 'scene' | 'audio' | 'ai' | 'face' | 'custom'
   description?: string
   tags?: string[]
 }

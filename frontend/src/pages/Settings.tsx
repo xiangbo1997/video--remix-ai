@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useAuthStore } from '@/stores/authStore'
+import { authService } from '@/services/auth.service'
 
 export default function Settings() {
-  const { user } = useAuthStore()
+  const { user, updateUser } = useAuthStore()
   const [activeTab, setActiveTab] = useState('profile')
   const [formData, setFormData] = useState({
     username: user?.username || '',
@@ -11,6 +12,8 @@ export default function Settings() {
     newPassword: '',
     confirmPassword: '',
   })
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [changingPassword, setChangingPassword] = useState(false)
   const [notifications, setNotifications] = useState({
     taskCompleted: true,
     taskFailed: true,
@@ -26,18 +29,49 @@ export default function Settings() {
     { id: 'api', label: 'API密钥', icon: '🔑' },
   ]
 
-  const handleSaveProfile = () => {
-    console.log('保存个人资料:', formData)
-    alert('个人资料已保存')
+  const handleSaveProfile = async () => {
+    if (!formData.username || formData.username.length < 3) {
+      alert('用户名至少 3 个字符')
+      return
+    }
+    setSavingProfile(true)
+    try {
+      const updated = await authService.updateProfile({ username: formData.username })
+      updateUser({ username: updated.username })
+      alert('个人资料已保存')
+    } catch (error: any) {
+      alert(error.message || '保存失败，请稍后重试')
+    } finally {
+      setSavingProfile(false)
+    }
   }
 
-  const handleChangePassword = () => {
+  const handleChangePassword = async () => {
+    if (!formData.currentPassword) {
+      alert('请输入当前密码')
+      return
+    }
+    if (formData.newPassword.length < 6) {
+      alert('新密码至少 6 位')
+      return
+    }
     if (formData.newPassword !== formData.confirmPassword) {
       alert('两次输入的密码不一致')
       return
     }
-    console.log('修改密码')
-    alert('密码修改成功')
+    setChangingPassword(true)
+    try {
+      await authService.changePassword({
+        currentPassword: formData.currentPassword,
+        newPassword: formData.newPassword,
+      })
+      setFormData({ ...formData, currentPassword: '', newPassword: '', confirmPassword: '' })
+      alert('密码修改成功')
+    } catch (error: any) {
+      alert(error.message || '密码修改失败，请检查当前密码是否正确')
+    } finally {
+      setChangingPassword(false)
+    }
   }
 
   return (
@@ -86,12 +120,14 @@ export default function Settings() {
                 </div>
 
                 <div>
-                  <label className="block text-text-primary font-medium mb-2">邮箱</label>
+                  <label className="block text-text-primary font-medium mb-2">
+                    邮箱 <span className="text-text-secondary text-sm font-normal">(注册后不可修改)</span>
+                  </label>
                   <input
                     type="email"
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-3 bg-bg-primary border border-border-primary rounded-lg text-text-primary focus:outline-none focus:border-brand-primary"
+                    disabled
+                    className="w-full px-4 py-3 bg-bg-primary border border-border-primary rounded-lg text-text-secondary cursor-not-allowed opacity-60"
                   />
                 </div>
 
@@ -110,9 +146,10 @@ export default function Settings() {
                 <div className="flex justify-end">
                   <button
                     onClick={handleSaveProfile}
-                    className="px-6 py-3 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity"
+                    disabled={savingProfile}
+                    className="px-6 py-3 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
-                    保存更改
+                    {savingProfile ? '保存中...' : '保存更改'}
                   </button>
                 </div>
               </div>
@@ -157,9 +194,10 @@ export default function Settings() {
                 <div className="flex justify-end">
                   <button
                     onClick={handleChangePassword}
-                    className="px-6 py-3 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity"
+                    disabled={changingPassword}
+                    className="px-6 py-3 bg-gradient-brand text-white rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
                   >
-                    修改密码
+                    {changingPassword ? '修改中...' : '修改密码'}
                   </button>
                 </div>
 

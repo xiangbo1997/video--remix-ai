@@ -34,9 +34,15 @@ const updateAiKeysSchema = Joi.object({
   qwen: Joi.string().allow(''),
 })
 
+const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required(),
+  newPassword: Joi.string().min(6).required(),
+})
+
 // 路由
 router.get('/me', userController.getCurrentUser)
 router.patch('/me', validate(updateProfileSchema), userController.updateProfile)
+router.patch('/me/password', validate(changePasswordSchema), userController.changePassword)
 router.put('/me/ai-keys', validate(updateAiKeysSchema), userController.updateAiKeys)
 router.get('/me/stats', userController.getUserStats)
 

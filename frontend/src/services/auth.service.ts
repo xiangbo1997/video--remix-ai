@@ -47,4 +47,20 @@ export const authService = {
     const response = await api.post('/auth/refresh', { refreshToken })
     return response.data
   },
+
+  // 更新个人资料
+  async updateProfile(data: { username?: string; avatar?: string }): Promise<{
+    id: string
+    username: string
+    email: string
+    avatar?: string
+  }> {
+    const response = await api.patch('/users/me', data)
+    return response.data
+  },
+
+  // 修改密码（需验证当前密码）
+  async changePassword(data: { currentPassword: string; newPassword: string }): Promise<void> {
+    await api.patch('/users/me/password', data)
+  },
 }

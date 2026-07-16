@@ -74,6 +74,37 @@ export async function updateProfile(req: Request, res: Response, next: NextFunct
   }
 }
 
+// 修改密码（需验证当前密码，pre-save 钩子自动加密）
+export async function changePassword(req: Request, res: Response, next: NextFunction) {
+  try {
+    const userId = req.user?.userId
+    const { currentPassword, newPassword } = req.body
+
+    const user = await User.findById(userId).select('+password')
+
+    if (!user) {
+      throw new NotFoundError('用户不存在')
+    }
+
+    const isMatch = await user.comparePassword(currentPassword)
+    if (!isMatch) {
+      throw new BadRequestError('当前密码不正确')
+    }
+
+    user.password = newPassword
+    await user.save()
+
+    logger.info(`User password changed: ${user.email}`)
+
+    res.json({
+      success: true,
+      message: '密码修改成功',
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
 // 更新AI密钥（加密存储）
 export async function updateAiKeys(req: Request, res: Response, next: NextFunction) {
   try {

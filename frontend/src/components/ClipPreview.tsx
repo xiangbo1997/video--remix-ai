@@ -46,6 +46,8 @@ export default function ClipPreview({
         return 'bg-green-500/20 text-green-400 border-green-500/30'
       case 'ai':
         return 'bg-purple-500/20 text-purple-400 border-purple-500/30'
+      case 'face':
+        return 'bg-pink-500/20 text-pink-400 border-pink-500/30'
       case 'custom':
         return 'bg-orange-500/20 text-orange-400 border-orange-500/30'
       default:
@@ -59,6 +61,7 @@ export default function ClipPreview({
       case 'scene': return '场景'
       case 'audio': return '音频'
       case 'ai': return 'AI'
+      case 'face': return '人物'
       case 'custom': return '自定义'
       default: return source
     }
