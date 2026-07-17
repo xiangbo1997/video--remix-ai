@@ -37,11 +37,15 @@ const app = express()
 const httpServer = createServer(app)
 
 // CORS 配置 - 允许的前端地址
+// 生产环境通过 CORS_ORIGIN 环境变量注入（支持逗号分隔的多个来源）
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
+  ...(process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+    : []),
 ]
 
 // Middleware
