@@ -72,6 +72,14 @@ api.interceptors.response.use(
       }
     }
 
+    // 超时/网络错误没有 response body，需单独给出可读提示
+    if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message)) {
+      return Promise.reject(new Error('请求超时，视频分析耗时较长，请稍后重试或缩短视频'))
+    }
+    if (!error.response) {
+      return Promise.reject(new Error('网络连接失败，请检查网络后重试'))
+    }
+
     // 返回错误信息
     const errorData = error.response?.data as { error?: { message?: string }; message?: string } | undefined
     const errorMessage = errorData?.error?.message || errorData?.message || '请求失败'

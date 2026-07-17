@@ -171,7 +171,10 @@ export const videoService = {
     videoId: string,
     options: AnalyzeOptions = {}
   ): Promise<VideoAnalysisResult> {
-    const response = await api.post(`/videos/${videoId}/analyze`, options)
+    // AI 视觉分析需抽帧并调用视觉大模型，耗时可达 1-2 分钟，单独放宽超时到 3 分钟
+    const response = await api.post(`/videos/${videoId}/analyze`, options, {
+      timeout: 180000,
+    })
     // api 拦截器已返回 response.data，所以这里直接取 data 字段
     return response.data
   },
@@ -186,7 +189,8 @@ export const videoService = {
     threshold: number = 0.3
   ): Promise<{ videoId: string; duration: number; segments: ClipSegment[] }> {
     const response = await api.get(`/videos/${videoId}/quick-analyze`, {
-      params: { threshold }
+      params: { threshold },
+      timeout: 120000, // FFmpeg 场景/音频分析也可能较慢
     })
     // api 拦截器已返回 response.data，所以这里直接取 data 字段
     return response.data
