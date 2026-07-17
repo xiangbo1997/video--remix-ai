@@ -42,12 +42,26 @@ export class OpenAIService implements IAIService {
       throw new Error('OpenAI API key 未配置')
     }
 
+    // 用最小成本的 chat completion 探测真实推理能力。
+    // 不用 models.list()：很多第三方代理不开放 /models 端点或对其限权，
+    // 会误报"权限不足"，但 /chat/completions 实际可用。
     try {
-      await this.client.models.list()
+      await this.client.chat.completions.create({
+        model: this.model,
+        messages: [{ role: 'user', content: 'ping' }],
+        max_tokens: 1,
+      })
       return true
     } catch (error: any) {
-      logger.warn('OpenAI service not available:', error.message || error)
-      throw this.parseOpenAIError(error)
+      logger.warn('OpenAI chat probe failed, falling back to models.list:', error.message || error)
+      // chat 探测失败时回退到 models.list（部分纯 embedding/兼容端点不支持 chat）
+      try {
+        await this.client.models.list()
+        return true
+      } catch (listError: any) {
+        logger.warn('OpenAI service not available:', listError.message || listError)
+        throw this.parseOpenAIError(error)
+      }
     }
   }
 
@@ -63,11 +77,11 @@ export class OpenAIService implements IAIService {
     }
 
     if (status === 403 || message.includes('Access denied')) {
-      return new Error('OpenAI API Key 权限不足')
+      return new Error(`API Key 权限不足或代理不允许该操作（${message || '403'}）`)
     }
 
     if (status === 404 || message.includes('does not exist')) {
-      return new Error(`OpenAI 模型 "${this.model}" 不存在或无权访问`)
+      return new Error(`模型 "${this.model}" 不存在或无权访问（请确认代理支持该模型）`)
     }
 
     if (status === 429 || message.includes('Rate limit') || message.includes('quota')) {

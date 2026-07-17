@@ -174,6 +174,10 @@ export const updateAIModel = async (req: Request, res: Response) => {
 
     allowedFields.forEach((field) => {
       if (updates[field] !== undefined) {
+        // 空 apiKey 视为"不修改"，避免编辑其它字段时误清空已保存的密钥
+        if (field === 'apiKey' && (updates[field] === '' || updates[field] === null)) {
+          return
+        }
         ;(model as any)[field] = updates[field]
       }
     })

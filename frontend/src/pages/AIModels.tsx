@@ -216,11 +216,14 @@ export default function AIModels() {
 
   const handleEdit = (model: AIModel) => {
     setEditingModel(model)
+    setFetchedModels([])
+    setFetchModelsHint(null)
     setFormData({
       name: model.name,
       provider: model.provider,
       modelId: model.modelId,
-      apiKey: model.apiKey || '',
+      // 出于安全考虑不回填已保存的密钥；留空表示"保持不变"（后端空值不覆盖）
+      apiKey: '',
       baseUrl: model.baseUrl || '',
       description: model.description || '',
       isDefault: model.isDefault,
@@ -634,8 +637,13 @@ export default function AIModels() {
                     value={formData.apiKey}
                     onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })}
                     className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500"
-                    placeholder="sk-..."
+                    placeholder={editingModel ? '留空则保持原有 API Key 不变' : 'sk-...'}
                   />
+                  {editingModel && (
+                    <p className="mt-1 text-xs text-gray-400">
+                      编辑时无需重填；仅在需要更换密钥时输入
+                    </p>
+                  )}
                 </div>
 
                 {/* Base URL */}
