@@ -45,6 +45,11 @@ export default function AIModels() {
   const [testingConnection, setTestingConnection] = useState(false)
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null)
 
+  // 从提供商 API 拉取的模型列表（下拉可选）
+  const [fetchedModels, setFetchedModels] = useState<string[]>([])
+  const [fetchingModels, setFetchingModels] = useState(false)
+  const [fetchModelsHint, setFetchModelsHint] = useState<string | null>(null)
+
   const [formData, setFormData] = useState({
     name: '',
     provider: '',
@@ -233,6 +238,8 @@ export default function AIModels() {
     setShowModal(false)
     setEditingModel(null)
     setTestResult(null)
+    setFetchedModels([])
+    setFetchModelsHint(null)
     setFormData({
       name: '',
       provider: '',
@@ -288,6 +295,43 @@ export default function AIModels() {
 
   const getProviderInfo = (providerId: string) => {
     return providers.find((p) => p.id === providerId)
+  }
+
+  // 从提供商 API 拉取可用模型列表（填了 Base URL / API Key 后可用）
+  const handleFetchModels = async () => {
+    if (!formData.provider) {
+      setFetchModelsHint('请先选择提供商')
+      return
+    }
+
+    setFetchingModels(true)
+    setFetchModelsHint(null)
+
+    try {
+      const response = await api.post('/ai-models/list-models', {
+        provider: formData.provider,
+        apiKey: formData.apiKey,
+        baseUrl: formData.baseUrl,
+      }) as unknown as { success?: boolean; data?: { models: string[]; source: string; message?: string } }
+
+      const models = response.data?.models || []
+      if (models.length > 0) {
+        setFetchedModels(models)
+        setFetchModelsHint(`已拉取 ${models.length} 个模型`)
+        // 未选择时自动选第一个
+        if (!formData.modelId) {
+          setFormData((prev) => ({ ...prev, modelId: models[0] }))
+        }
+      } else {
+        setFetchedModels([])
+        setFetchModelsHint(response.data?.message || '未拉取到模型，可手动输入模型 ID')
+      }
+    } catch (error: any) {
+      setFetchedModels([])
+      setFetchModelsHint(error.message || '拉取失败，可手动输入模型 ID')
+    } finally {
+      setFetchingModels(false)
+    }
   }
 
   const getStatusBadge = (status: string) => {
@@ -481,7 +525,12 @@ export default function AIModels() {
                   <select
                     required
                     value={formData.provider}
-                    onChange={(e) => setFormData({ ...formData, provider: e.target.value })}
+                    onChange={(e) => {
+                      // 切换提供商时清空已拉取的模型列表（不同提供商模型不通用）
+                      setFetchedModels([])
+                      setFetchModelsHint(null)
+                      setFormData({ ...formData, provider: e.target.value })
+                    }}
                     className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500"
                   >
                     <option value="">选择提供商</option>
@@ -503,11 +552,59 @@ export default function AIModels() {
                   )}
                 </div>
 
-                {/* Model ID */}
+                {/* Model ID：支持从 API 拉取下拉选择 + 手动输入 */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-300 mb-2">
-                    模型ID *
-                  </label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-300">
+                      模型ID *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleFetchModels}
+                      disabled={fetchingModels || !formData.provider}
+                      className="text-xs px-2 py-1 rounded bg-purple-600/30 text-purple-300 hover:bg-purple-600/50 transition-colors disabled:opacity-40"
+                    >
+                      {fetchingModels ? '拉取中...' : '⟳ 拉取模型列表'}
+                    </button>
+                  </div>
+
+                  {/* 拉取到模型时显示下拉框，选择后同步到手输框；选"自定义"可手输 */}
+                  {(fetchedModels.length > 0 ||
+                    (formData.provider && (getProviderInfo(formData.provider)?.models.length ?? 0) > 0)) && (
+                    <select
+                      value={
+                        [...fetchedModels, ...(getProviderInfo(formData.provider)?.models || [])].includes(formData.modelId)
+                          ? formData.modelId
+                          : '__custom__'
+                      }
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') {
+                          setFormData({ ...formData, modelId: e.target.value })
+                        }
+                      }}
+                      className="w-full px-4 py-2 mb-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500"
+                    >
+                      {fetchedModels.length > 0 && (
+                        <optgroup label="从 API 拉取">
+                          {fetchedModels.map((m) => (
+                            <option key={`f-${m}`} value={m}>{m}</option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {getProviderInfo(formData.provider)?.models && (
+                        <optgroup label="常用模型">
+                          {getProviderInfo(formData.provider)!.models
+                            .filter((m) => !fetchedModels.includes(m))
+                            .map((m) => (
+                              <option key={`p-${m}`} value={m}>{m}</option>
+                            ))}
+                        </optgroup>
+                      )}
+                      <option value="__custom__">✎ 自定义（手动输入）</option>
+                    </select>
+                  )}
+
+                  {/* 手动输入框（始终可用，与下拉双向同步） */}
                   <input
                     type="text"
                     required
@@ -516,9 +613,13 @@ export default function AIModels() {
                     className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-purple-500"
                     placeholder="例如: gpt-4-turbo"
                   />
-                  {formData.provider && getProviderInfo(formData.provider) && (
+
+                  {fetchModelsHint && (
+                    <p className="mt-1 text-xs text-gray-400">{fetchModelsHint}</p>
+                  )}
+                  {!fetchModelsHint && formData.provider && getProviderInfo(formData.provider) && (
                     <p className="mt-1 text-xs text-gray-400">
-                      可用模型: {getProviderInfo(formData.provider)!.models.join(', ')}
+                      填好 Base URL / API Key 后可点「拉取模型列表」，或直接手动输入
                     </p>
                   )}
                 </div>

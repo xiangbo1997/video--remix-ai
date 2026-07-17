@@ -3,6 +3,7 @@ import { AIModel } from '../models/AIModel.model'
 import { logger } from '../utils/logger'
 import { BadRequestError, NotFoundError } from '../utils/errors'
 import { AIServiceFactory } from '../services/ai/ai-factory.service'
+import { fetchAvailableModelsSafe } from '../services/ai/model-list.service'
 
 /**
  * 获取AI模型列表
@@ -376,6 +377,41 @@ export const testConnection = async (req: Request, res: Response) => {
 /**
  * 获取支持的AI提供商列表
  */
+/**
+ * 从提供商 API 拉取可用模型列表
+ * 请求体：{ provider, apiKey?, baseUrl? }
+ * 拉取失败时回退到该提供商的预置模型列表，前端仍可手动输入
+ */
+export const listProviderModels = async (req: Request, res: Response) => {
+  try {
+    const { provider, apiKey, baseUrl } = req.body
+
+    if (!provider) {
+      throw new BadRequestError('缺少 provider 参数')
+    }
+
+    const result = await fetchAvailableModelsSafe({ provider, apiKey, baseUrl })
+
+    res.json({
+      success: true,
+      data: {
+        models: result.models,
+        source: result.source,       // 'remote' 表示 API 实拉，'error' 表示回退
+        message: result.message,     // 拉取失败时的原因
+      },
+    })
+  } catch (error: any) {
+    logger.error('List provider models failed:', error)
+    res.status(error.statusCode || 500).json({
+      success: false,
+      error: {
+        code: 'LIST_MODELS_ERROR',
+        message: error.message || '获取模型列表失败',
+      },
+    })
+  }
+}
+
 export const getProviders = async (_req: Request, res: Response) => {
   try {
     const providers = [

@@ -8,6 +8,7 @@ import {
   testAIModel,
   testConnection,
   getProviders,
+  listProviderModels,
 } from '../controllers/ai-model.controller'
 import { authMiddleware } from '../middleware/auth.middleware'
 
@@ -21,6 +22,9 @@ router.use(authMiddleware)
 
 // 测试连接（不保存模型）
 router.post('/test-connection', testConnection)
+
+// 从提供商 API 拉取可用模型列表
+router.post('/list-models', listProviderModels)
 
 // AI模型CRUD
 router.get('/', getAIModels)
