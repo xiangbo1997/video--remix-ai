@@ -25,6 +25,20 @@ export class OpenAIService implements IAIService {
       if (config.baseUrl) {
         clientConfig.baseURL = config.baseUrl
         logger.info(`Using custom OpenAI baseURL: ${config.baseUrl}`)
+
+        // 自定义代理场景：清除 OpenAI SDK 的 x-stainless-* 指纹头并伪装 UA。
+        // 许多第三方代理的 WAF 会依据这些官方 SDK 特征头拦截请求（返回 403 blocked）。
+        clientConfig.defaultHeaders = {
+          'User-Agent': 'curl/8.0',
+          'x-stainless-os': null,
+          'x-stainless-lang': null,
+          'x-stainless-arch': null,
+          'x-stainless-runtime': null,
+          'x-stainless-runtime-version': null,
+          'x-stainless-package-version': null,
+          'x-stainless-retry-count': null,
+          'x-stainless-timeout': null,
+        }
       }
 
       this.client = new OpenAI(clientConfig)
