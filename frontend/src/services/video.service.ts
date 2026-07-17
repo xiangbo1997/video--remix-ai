@@ -206,4 +206,13 @@ export const videoService = {
     const token = localStorage.getItem('token')
     return `/api/v1/videos/${videoId}/frame?timestamp=${timestamp}&token=${token}`
   },
+
+  /**
+   * 获取视频流URL（用于 <video> 标签预览）
+   * <video> 无法设置请求头，故通过 query 传 token
+   */
+  getStreamUrl(videoId: string): string {
+    const token = localStorage.getItem('token')
+    return `/api/v1/videos/${videoId}/stream?token=${token}`
+  },
 }

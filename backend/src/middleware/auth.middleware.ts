@@ -13,10 +13,18 @@ declare global {
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
   try {
-    // 从请求头获取token
+    // 优先从请求头获取 token；媒体标签（<video>/<img>）无法设置请求头，
+    // 因此也支持 query 参数 ?token= 传递（用于视频流、帧预览等场景）
     const authHeader = req.headers.authorization
+    let token: string | undefined
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.substring(7)
+    } else if (typeof req.query.token === 'string' && req.query.token) {
+      token = req.query.token
+    }
+
+    if (!token) {
       res.status(401).json({
         success: false,
         error: {
@@ -26,8 +34,6 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
       })
       return
     }
-
-    const token = authHeader.substring(7) // 移除 "Bearer " 前缀
 
     // 验证token
     const payload = verifyToken(token)
