@@ -90,6 +90,17 @@ export interface ProcessOptions {
   watermark?: boolean
 }
 
+/**
+ * 中间产物编码参数：多环节流水线会经历多次有损编码，
+ * 中间环节用高质量快速档（crf 18 视觉近无损），避免代际画质衰减叠加
+ */
+const MEZZANINE_OPTIONS = ['-preset veryfast', '-crf 18']
+
+/**
+ * 成片发行编码参数：最终一次编码控制观感与体积
+ */
+const RELEASE_VIDEO_OPTIONS = ['-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p']
+
 export class FFmpegService {
   private outputDir: string
 
@@ -155,8 +166,7 @@ export class FFmpegService {
         .videoCodec('libx264')
         .audioCodec('aac')
         .outputOptions([
-          '-preset fast',
-          '-crf 23',
+          ...MEZZANINE_OPTIONS,
           '-movflags +faststart',
         ])
 
@@ -234,7 +244,7 @@ export class FFmpegService {
         .setDuration(duration)
         .videoCodec('libx264')
         .audioCodec('aac')
-        .outputOptions(['-preset fast', '-crf 23'])
+        .outputOptions([...MEZZANINE_OPTIONS])
 
       if (normalize) {
         const { width, height, fps = 30, includeAudio = true } = normalize
@@ -337,7 +347,8 @@ export class FFmpegService {
   }
 
   /**
-   * 成片落盘：视频流直接 copy，可选对音频做 EBU R128 响度归一化
+   * 成片落盘：做一次发行编码（crf 20 控制观感与体积），可选对音频做 EBU R128 响度归一化
+   * 中间环节均为 crf 18 高质量产物，发行编码是唯一决定最终观感的有损环节；
    * loudnorm I=-16 是短视频平台的通用目标响度，混剪片段间音量差会被抹平
    */
   async finalizeOutput(
@@ -347,18 +358,15 @@ export class FFmpegService {
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
 
-    if (!options.normalizeAudio) {
-      await fs.promises.copyFile(inputPath, outputPath)
-      return outputPath
-    }
+    const audioOptions = options.normalizeAudio
+      ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k']
+      : ['-c:a', 'copy']
 
     return new Promise((resolve, reject) => {
       ffmpeg(inputPath)
         .outputOptions([
-          '-c:v', 'copy',
-          '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-          '-c:a', 'aac',
-          '-b:a', '192k',
+          ...RELEASE_VIDEO_OPTIONS,
+          ...audioOptions,
           '-movflags', '+faststart',
         ])
         .on('start', (cmd) => {
@@ -397,7 +405,7 @@ export class FFmpegService {
         .duration(maxDuration)
         .videoCodec('libx264')
         .audioCodec('aac')
-        .outputOptions(['-preset fast', '-crf 23', '-movflags +faststart'])
+        .outputOptions([...MEZZANINE_OPTIONS, '-movflags +faststart'])
         .on('end', () => {
           logger.info(`Video trimmed to ${maxDuration}s: ${outputPath}`)
           resolve(outputPath)
@@ -511,8 +519,8 @@ export class FFmpegService {
         .outputOptions([
           ...mapOptions,
           '-movflags', '+faststart',
-          '-preset', 'fast',
-          '-crf', '23',
+          '-preset', 'veryfast',
+          '-crf', '18',
         ])
         .videoCodec('libx264')
 
@@ -934,12 +942,12 @@ export class FFmpegService {
             '-shortest'
           ])
       } else {
-        // 混合音频
+        // 混合音频（normalize=0 关闭 amix 默认的等分衰减，音量完全由前置 volume 控制）
         command = command
           .complexFilter([
             `[0:a]volume=${originalVolume}[a1]`,
             `[1:a]volume=${audioVolume}[a2]`,
-            `[a1][a2]amix=inputs=2:duration=first[aout]`
+            `[a1][a2]amix=inputs=2:duration=first:normalize=0[aout]`
           ])
           .outputOptions([
             '-map', '0:v',
@@ -959,6 +967,95 @@ export class FFmpegService {
         })
         .on('error', (err) => {
           logger.error('Audio merge error:', err)
+          reject(err)
+        })
+        .save(outputPath)
+    })
+  }
+
+  /**
+   * 把多段配音按成片时间轴精确混入视频
+   * 每段用 adelay 定位到指定起点；有原声时用 sidechaincompress 做闪避
+   * （配音出现时原声自动压低，说完自动恢复），无原声时以静音轨为基底。
+   * 视频流直接 copy，不产生画质损失。
+   * @param segments 配音段列表，startTime 为成片时间轴上的起点（秒）
+   */
+  async mixVoiceoverIntoVideo(
+    videoPath: string,
+    segments: Array<{ audioPath: string; startTime: number }>,
+    outputFilename: string,
+    options: { videoHasAudio?: boolean } = {}
+  ): Promise<string> {
+    if (segments.length === 0) {
+      throw new Error('No voiceover segments to mix')
+    }
+
+    const videoHasAudio = options.videoHasAudio !== false
+    const outputPath = path.join(this.outputDir, 'videos', outputFilename)
+    const videoDuration = await this.getMediaDuration(videoPath)
+
+    const filters: string[] = []
+
+    // 每段配音：统一采样率/声道 → adelay 定位到成片时间轴
+    const segmentLabels: string[] = []
+    for (let i = 0; i < segments.length; i++) {
+      const delayMs = Math.max(0, Math.round(segments[i].startTime * 1000))
+      const label = `[vo${i}]`
+      filters.push(
+        `[${i + 1}:a]aformat=sample_rates=44100:channel_layouts=stereo,adelay=${delayMs}:all=1${label}`
+      )
+      segmentLabels.push(label)
+    }
+
+    // 汇成配音总线（多段间不做等分衰减）
+    const busLabel = '[vobus]'
+    if (segmentLabels.length > 1) {
+      filters.push(
+        `${segmentLabels.join('')}amix=inputs=${segmentLabels.length}:duration=longest:normalize=0${busLabel}`
+      )
+    } else {
+      filters.push(`${segmentLabels[0]}acopy${busLabel}`)
+    }
+
+    if (videoHasAudio) {
+      // 原声闪避：配音总线作为侧链触发压缩，混合时不再整体压低原声
+      filters.push(`${busLabel}asplit=2[voduck][vomix]`)
+      filters.push(
+        `[0:a][voduck]sidechaincompress=threshold=0.02:ratio=8:attack=120:release=400[ducked]`
+      )
+      filters.push(`[ducked][vomix]amix=inputs=2:duration=first:normalize=0[aout]`)
+    } else {
+      // 无原声：静音轨定长为视频时长作基底，保证输出音轨与画面等长
+      filters.push(
+        `anullsrc=channel_layout=stereo:sample_rate=44100,atrim=0:${videoDuration.toFixed(3)}[silence]`
+      )
+      filters.push(`[silence]${busLabel}amix=inputs=2:duration=first:normalize=0[aout]`)
+    }
+
+    return new Promise((resolve, reject) => {
+      let command = ffmpeg(videoPath)
+      for (const segment of segments) {
+        command = command.input(segment.audioPath)
+      }
+
+      command
+        .complexFilter(filters)
+        .outputOptions([
+          '-map', '0:v',
+          '-map', '[aout]',
+          '-c:v', 'copy',
+          '-c:a', 'aac',
+          '-b:a', '192k',
+        ])
+        .on('start', (cmd) => {
+          logger.info(`Mixing ${segments.length} voiceover segments: ${cmd}`)
+        })
+        .on('end', () => {
+          logger.info(`Voiceover mixed: ${outputPath}`)
+          resolve(outputPath)
+        })
+        .on('error', (err) => {
+          logger.error('Voiceover mix error:', err)
           reject(err)
         })
         .save(outputPath)
@@ -1002,12 +1099,28 @@ export class FFmpegService {
 
     await fs.promises.writeFile(srtPath, srtContent, 'utf-8')
 
-    const { fontSize = 24, fontColor = 'white', position = 'bottom' } = style
+    const { fontSize = 18, fontColor = 'white', position = 'bottom' } = style
+
+    // ASS 样式基于 libass 默认 PlayResY=288 的相对坐标系：
+    // FontSize=18 约为画面高度 6%，配合加粗 + 黑描边 + 软阴影，保证任意背景上可读
+    const forceStyle = [
+      'FontName=Noto Sans CJK SC',
+      `FontSize=${fontSize}`,
+      'Bold=1',
+      `PrimaryColour=&H00${this.colorToASS(fontColor)}`,
+      'OutlineColour=&H00000000',
+      'BackColour=&H80000000',
+      'BorderStyle=1',
+      'Outline=1.5',
+      'Shadow=0.8',
+      `MarginV=${position === 'bottom' ? 45 : 20}`,
+    ].join(',')
 
     return new Promise((resolve, reject) => {
       ffmpeg(videoPath)
         .outputOptions([
-          '-vf', `subtitles=${srtPath}:force_style='FontSize=${fontSize},PrimaryColour=&H${this.colorToASS(fontColor)},MarginV=${position === 'bottom' ? 50 : 20}'`,
+          '-vf', `subtitles=${srtPath}:force_style='${forceStyle}'`,
+          ...MEZZANINE_OPTIONS,
         ])
         .videoCodec('libx264')
         .audioCodec('copy')

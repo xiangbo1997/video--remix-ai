@@ -124,8 +124,12 @@ export interface ITask extends Document {
         text: string
       }>
       voiceover?: {
-        audioPath: string
-        duration: number
+        /** 逐条解说词的配音段：timestamp 为原视频时间轴，渲染时重映射到成片时间轴对齐混入 */
+        segments: Array<{
+          timestamp: number
+          audioPath: string
+          duration: number
+        }>
       }
     }
     outputs?: Array<{

@@ -12,7 +12,7 @@ import { videoEffectsService, AntiCopyrightConfig } from './video-effects.servic
 import { speechToTextService } from './speech-to-text.service'
 import { transcriptAnalyzerService } from './transcript-analyzer.service'
 import { costCalculatorService } from './cost-calculator.service'
-import { buildOutputCaptions, SourceClip } from '../utils/highlight-timeline'
+import { buildOutputCaptions, remapSourceTimeToOutput, SourceClip } from '../utils/highlight-timeline'
 
 interface ProcessingStage {
   name: string
@@ -708,7 +708,9 @@ class VideoProcessorService {
       description?: string
       tags?: string[]
       captions?: Array<{ timestamp: number; text: string }>
-      voiceover?: { audioPath: string; duration: number }
+      voiceover?: {
+        segments: Array<{ timestamp: number; audioPath: string; duration: number }>
+      }
     } = {}
 
     try {
@@ -800,12 +802,10 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
         }
       }
 
-      // 3. 生成语音配音（如果启用）
+      // 3. 生成语音配音（如果启用）：逐条解说词独立合成，
+      // 保留与源时间戳的绑定关系，渲染时重映射到成片时间轴对齐混入
       if (task.config.subtitleEnabled && generated.captions && generated.captions.length > 0) {
         try {
-          // 合并所有字幕文本
-          const voiceText = generated.captions.map(c => c.text).join('。')
-
           // 优先使用 Edge TTS（免费），然后 OpenAI TTS
           let ttsService: IAIService | null = null
 
@@ -825,15 +825,31 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
           }
 
           if (ttsService && typeof ttsService.textToSpeech === 'function') {
-            const ttsResult = await ttsService.textToSpeech(voiceText, {
-              voice: task.contentType === 'game' ? 'zh-CN-YunxiNeural' : 'zh-CN-XiaoxiaoNeural',
-              speed: 1.0,
-            })
-            generated.voiceover = {
-              audioPath: ttsResult.audioPath,
-              duration: ttsResult.duration,
+            const voice = task.contentType === 'game' ? 'zh-CN-YunxiNeural' : 'zh-CN-XiaoxiaoNeural'
+            const segments: Array<{ timestamp: number; audioPath: string; duration: number }> = []
+
+            for (const caption of generated.captions) {
+              try {
+                // 语速略快（+10%）：解说更利落，也降低相邻片段解说叠读的概率
+                const ttsResult = await ttsService.textToSpeech(caption.text, {
+                  voice,
+                  speed: 1.1,
+                })
+                segments.push({
+                  timestamp: caption.timestamp,
+                  audioPath: ttsResult.audioPath,
+                  duration: ttsResult.duration,
+                })
+              } catch (error: any) {
+                // 单条失败跳过，不影响其余配音
+                logger.warn(`TTS failed for caption at ${caption.timestamp}s: ${error.message}`)
+              }
             }
-            logger.info(`Voice generated: ${ttsResult.audioPath}`)
+
+            if (segments.length > 0) {
+              generated.voiceover = { segments }
+              logger.info(`Voice generated: ${segments.length}/${generated.captions.length} segments`)
+            }
           }
 
           await this.updateProgress(task, 'generating', 90, 100)
@@ -1031,17 +1047,32 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
 
         await reportProgress(65)
 
-        // 4. 字幕烧录：把原视频时间轴的解说词重映射到成片时间轴
+        // 字幕与配音共享同一张源片段时间轴映射
+        const sourceClips: SourceClip[] = clips.length > 0
+          ? clips.map((c: any) => ({ start: c.start, end: c.end }))
+          : [{ start: 0, end: video.duration || task.results?.analysis?.duration || 0 }]
+        const remapOptions = {
+          transitionOverlap,
+          speedFactor,
+          clipDurations: clips.length > 0 ? clipDurations : undefined,
+        }
+        const voiceoverSegments = generated?.voiceover?.segments || []
+
+        // 4. 字幕烧录：把原视频时间轴的解说词重映射到成片时间轴；
+        // 有对应配音的字幕，显示时长跟随配音时长（略留 0.3s 收尾），避免"音未落字已消"
         const captions = generated?.captions || []
         if (task.config.subtitleEnabled && captions.length > 0) {
-          const sourceClips: SourceClip[] = clips.length > 0
-            ? clips.map((c: any) => ({ start: c.start, end: c.end }))
-            : [{ start: 0, end: video.duration || task.results?.analysis?.duration || 0 }]
+          const voiceDurationByTimestamp = new Map(
+            voiceoverSegments.map(s => [s.timestamp, s.duration])
+          )
+          const displayDurations = captions.map((c: { timestamp: number }) => {
+            const voiceDuration = voiceDurationByTimestamp.get(c.timestamp)
+            return voiceDuration ? Math.min(8, voiceDuration + 0.3) : undefined
+          })
 
           const outputCaptions = buildOutputCaptions(captions, sourceClips, {
-            transitionOverlap,
-            speedFactor,
-            clipDurations: clips.length > 0 ? clipDurations : undefined,
+            ...remapOptions,
+            displayDurations,
           })
 
           if (outputCaptions.length > 0) {
@@ -1061,19 +1092,40 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
         // 当前成片是否已有音轨（决定后续混音方式）
         let outputHasAudio = hasSourceAudio
 
-        // 5. TTS 配音混音（有原声时压低原声叠加，无原声时直接作为音轨）
-        if (generated?.voiceover?.audioPath) {
+        // 5. TTS 配音混音：逐条重映射到成片时间轴，adelay 精确定位，
+        // 有原声时用侧链闪避（配音期间原声自动压低，说完恢复）
+        if (voiceoverSegments.length > 0) {
           try {
-            logger.info(`Mixing voiceover into ${ratio} output`)
-            const voicedPath = await ffmpegService.mergeAudioWithVideo(
-              workingPath,
-              generated.voiceover.audioPath,
-              `${task._id}_${ratioSafe}_vo.mp4`,
-              { replaceAudio: !outputHasAudio, audioVolume: 1.0, originalVolume: 0.3 }
-            )
-            workingPath = voicedPath
-            tempFiles.push(voicedPath)
-            outputHasAudio = true
+            const placed = voiceoverSegments
+              .map(seg => {
+                const startTime = remapSourceTimeToOutput(seg.timestamp, sourceClips, remapOptions)
+                return startTime === null
+                  ? null
+                  : { audioPath: seg.audioPath, startTime, duration: seg.duration }
+              })
+              .filter((s): s is { audioPath: string; startTime: number; duration: number } => s !== null)
+              .sort((a, b) => a.startTime - b.startTime)
+
+            // 与前一条叠读超过 0.3 秒的解说直接丢弃，避免两条人声同时说话
+            const scheduled: typeof placed = []
+            for (const seg of placed) {
+              const prev = scheduled[scheduled.length - 1]
+              if (prev && seg.startTime < prev.startTime + prev.duration - 0.3) continue
+              scheduled.push(seg)
+            }
+
+            if (scheduled.length > 0) {
+              logger.info(`Mixing ${scheduled.length} aligned voiceover segments into ${ratio} output`)
+              const voicedPath = await ffmpegService.mixVoiceoverIntoVideo(
+                workingPath,
+                scheduled,
+                `${task._id}_${ratioSafe}_vo.mp4`,
+                { videoHasAudio: outputHasAudio }
+              )
+              workingPath = voicedPath
+              tempFiles.push(voicedPath)
+              outputHasAudio = true
+            }
           } catch (error: any) {
             logger.warn(`Voiceover mix failed, keeping original audio: ${error.message}`)
           }
@@ -1235,9 +1287,11 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
     }
 
     // 清理配音临时音频（已混入成片）
-    const voiceoverPath = task.results?.generated?.voiceover?.audioPath
-    if (voiceoverPath) {
-      await fs.promises.unlink(voiceoverPath).catch(() => {})
+    const voiceoverSegments = task.results?.generated?.voiceover?.segments || []
+    for (const segment of voiceoverSegments) {
+      if (segment.audioPath) {
+        await fs.promises.unlink(segment.audioPath).catch(() => {})
+      }
     }
 
     await this.updateProgress(task, 'finalizing', 100, 100)

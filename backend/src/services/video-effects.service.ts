@@ -279,11 +279,12 @@ export class VideoEffectsService {
       }
 
       if (videoHasAudio) {
+        // normalize=0 关闭 amix 默认等分衰减，避免原声/配音被无故压低一半
         command = command
           .complexFilter([
             `[0:a]volume=${videoVolume}[a0]`,
             `[1:a]volume=${musicVolume}[a1]`,
-            `[a0][a1]amix=inputs=2:duration=first[aout]`
+            `[a0][a1]amix=inputs=2:duration=first:normalize=0[aout]`
           ])
           .outputOptions(['-map 0:v', '-map [aout]'])
       } else {
@@ -293,8 +294,9 @@ export class VideoEffectsService {
           .outputOptions(['-map 0:v', '-map [aout]', '-shortest'])
       }
 
+      // 只动音频，视频流直接 copy：省一次有损编码，也大幅缩短渲染时间
       command
-        .videoCodec('libx264')
+        .outputOptions(['-c:v copy'])
         .audioCodec('aac')
         .on('end', () => {
           logger.info('Background music added')
@@ -854,7 +856,7 @@ export class VideoEffectsService {
       command
         .videoCodec('libx264')
         .audioCodec('aac')
-        .outputOptions(['-preset fast', '-crf 23'])
+        .outputOptions(['-preset veryfast', '-crf 18'])
         .on('start', (cmd) => {
           logger.info(`Anti-copyright transform started: ${cmd}`)
         })
@@ -878,46 +880,48 @@ export class VideoEffectsService {
     const random = (min: number, max: number) => Math.random() * (max - min) + min
     const randomBool = (probability: number = 0.5) => Math.random() < probability
 
-    // 根据强度调整参数范围
+    // 各档参数收敛在"观感不劣化"边界内：
+    // 指纹扰动主要靠镜像（零画质损失）+ 轻裁切 + 微量色彩/速度偏移，
+    // 大幅 hue 偏移会让肤色失真、变调会让人声发怪，属于"为防检测毁片"，一律不用
     const ranges = {
       low: {
-        rotation: [-1, 1],
-        scale: [0.98, 1.02],
-        cropPercent: [0, 2],
-        speedFactor: [0.97, 1.03],
-        colorShift: [-5, 5],
-        saturation: [0.95, 1.05],
-        brightness: [0.98, 1.02],
-        contrast: [0.98, 1.02],
-        pitchShift: [-1, 1],
+        rotation: [0, 0],
+        scale: [0.99, 1.01],
+        cropPercent: [0, 1],
+        speedFactor: [0.99, 1.02],
+        colorShift: [-2, 2],
+        saturation: [0.98, 1.02],
+        brightness: [0.99, 1.01],
+        contrast: [0.99, 1.01],
+        pitchShift: [0, 0],
         mirrorProb: 0.3,
-        vignetteProb: 0.2,
+        vignetteProb: 0,
       },
       medium: {
-        rotation: [-2, 2],
-        scale: [0.95, 1.05],
-        cropPercent: [2, 5],
-        speedFactor: [0.93, 1.07],
-        colorShift: [-15, 15],
-        saturation: [0.9, 1.1],
-        brightness: [0.95, 1.05],
-        contrast: [0.95, 1.05],
-        pitchShift: [-2, 2],
+        rotation: [-0.5, 0.5],
+        scale: [0.98, 1.03],
+        cropPercent: [1, 3],
+        speedFactor: [0.98, 1.04],
+        colorShift: [-4, 4],
+        saturation: [0.96, 1.04],
+        brightness: [0.98, 1.02],
+        contrast: [0.98, 1.03],
+        pitchShift: [0, 0],
         mirrorProb: 0.5,
-        vignetteProb: 0.4,
+        vignetteProb: 0.2,
       },
       high: {
-        rotation: [-3, 3],
-        scale: [0.9, 1.1],
-        cropPercent: [5, 10],
-        speedFactor: [0.88, 1.12],
-        colorShift: [-25, 25],
-        saturation: [0.85, 1.15],
-        brightness: [0.92, 1.08],
-        contrast: [0.92, 1.08],
-        pitchShift: [-4, 4],
+        rotation: [-1, 1],
+        scale: [0.95, 1.06],
+        cropPercent: [3, 6],
+        speedFactor: [0.95, 1.06],
+        colorShift: [-8, 8],
+        saturation: [0.92, 1.08],
+        brightness: [0.96, 1.04],
+        contrast: [0.95, 1.05],
+        pitchShift: [-1, 1],
         mirrorProb: 0.7,
-        vignetteProb: 0.6,
+        vignetteProb: 0.4,
       },
     }
 
@@ -935,7 +939,7 @@ export class VideoEffectsService {
       saturationAdjust: random(r.saturation[0], r.saturation[1]),
       brightnessAdjust: random(r.brightness[0], r.brightness[1]),
       contrastAdjust: random(r.contrast[0], r.contrast[1]),
-      vignetteStrength: randomBool(r.vignetteProb) ? random(0.1, 0.3) : 0,
+      vignetteStrength: randomBool(r.vignetteProb) ? random(0.05, 0.15) : 0,
       pitchShift: random(r.pitchShift[0], r.pitchShift[1]),
       borderStyle: 'none',
     }

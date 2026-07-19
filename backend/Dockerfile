@@ -7,8 +7,10 @@ FROM node:20-bookworm-slim
 WORKDIR /app
 
 # edge-tts 提供免费 TTS 配音能力（可选依赖，缺失时代码自动降级）
+# fontconfig + fonts-noto-cjk：字幕烧录走 libass/fontconfig，镜像内必须有中文字体，否则中文渲染为方框
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip \
+    fontconfig fonts-noto-cjk \
     && pip3 install --no-cache-dir --break-system-packages edge-tts \
     && rm -rf /var/lib/apt/lists/*
 

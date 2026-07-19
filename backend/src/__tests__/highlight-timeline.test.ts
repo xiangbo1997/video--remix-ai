@@ -233,4 +233,32 @@ describe('buildOutputCaptions', () => {
     // 成片总时长 20 秒
     expect(result[0].endTime).toBeLessThanOrEqual(20)
   })
+
+  it('提供逐条显示时长时应优先于全局默认值（用于对齐配音时长）', () => {
+    const captions = [
+      { timestamp: 12, text: '有配音' },
+      { timestamp: 52, text: '无配音' },
+    ]
+
+    const result = buildOutputCaptions(captions, clips, {
+      displayDuration: 3.5,
+      displayDurations: [5.2, undefined],
+    })
+
+    expect(result.length).toBe(2)
+    expect(result[0].endTime - result[0].startTime).toBeCloseTo(5.2, 5)
+    expect(result[1].endTime - result[1].startTime).toBeCloseTo(3.5, 5)
+  })
+
+  it('逐条显示时长不应随变速系数折算（配音叠加在成片时间轴上）', () => {
+    const captions = [{ timestamp: 12, text: '解说' }]
+
+    const result = buildOutputCaptions(captions, clips, {
+      speedFactor: 2,
+      displayDurations: [4],
+    })
+
+    expect(result.length).toBe(1)
+    expect(result[0].endTime - result[0].startTime).toBeCloseTo(4, 5)
+  })
 })

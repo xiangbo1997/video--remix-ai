@@ -441,13 +441,18 @@ export interface OutputCaption {
 /**
  * 把基于原视频时间轴的字幕重映射到成片时间轴
  * 落在片段之外的字幕会被丢弃
+ * @param options.displayDurations 逐条显示时长（成片时间轴秒数，如对齐配音时长）；
+ *   缺失的条目回退到全局 displayDuration
  */
 export function buildOutputCaptions(
   captions: Array<{ timestamp: number; text: string }>,
   clips: SourceClip[],
-  options: RemapOptions & { displayDuration?: number } = {}
+  options: RemapOptions & {
+    displayDuration?: number
+    displayDurations?: Array<number | undefined>
+  } = {}
 ): OutputCaption[] {
-  const { displayDuration = 3.5, ...remapOptions } = options
+  const { displayDuration = 3.5, displayDurations, ...remapOptions } = options
   const speed = remapOptions.speedFactor || 1
 
   const totalOutputDuration =
@@ -459,12 +464,14 @@ export function buildOutputCaptions(
     ((remapOptions.transitionOverlap || 0) * Math.max(0, clips.length - 1)) / speed
 
   const mapped = captions
-    .map(caption => {
+    .map((caption, index) => {
       const startTime = remapSourceTimeToOutput(caption.timestamp, clips, remapOptions)
       if (startTime === null) return null
+      // 逐条时长已是成片时间轴秒数，不再按变速折算；全局默认值保持旧行为
+      const duration = displayDurations?.[index] ?? displayDuration / speed
       return {
         startTime,
-        endTime: Math.min(totalOutputDuration, startTime + displayDuration / speed),
+        endTime: Math.min(totalOutputDuration, startTime + duration),
         text: caption.text,
       }
     })
