@@ -28,6 +28,10 @@ export interface AssStyleOptions {
   hookFontSize?: number
   /** 结尾 CTA 字号（比标题卡小一号，保证竖屏单行放得下） */
   ctaFontSize?: number
+  /** 字体族（容器内置 Noto Sans/Serif CJK SC；衬线用于电影感/复古风格） */
+  fontName?: string
+  /** 标题卡与 CTA 的文字颜色（ASS &HAABBGGRR 格式，默认黄色） */
+  hookColor?: string
 }
 
 function formatAssTime(seconds: number): string {
@@ -61,6 +65,8 @@ export function buildAssSubtitles(
     captionMarginV = 45,
     hookFontSize = 30,
     ctaFontSize = 18,
+    fontName = 'Noto Sans CJK SC',
+    hookColor = '&H0000FFFF',
   } = options
 
   const header = [
@@ -73,11 +79,11 @@ export function buildAssSubtitles(
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     // 底部解说：白字 + 黑描边 + 软阴影，Alignment=2（底部居中）
-    `Style: Caption,Noto Sans CJK SC,${captionFontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${captionOutline},0.8,2,20,20,${captionMarginV},1`,
-    // 开场标题卡：黄字 + 粗黑描边，Alignment=8（顶部居中）
-    `Style: Hook,Noto Sans CJK SC,${hookFontSize},&H0000FFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,8,20,20,36,1`,
+    `Style: Caption,${fontName},${captionFontSize},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${captionOutline},0.8,2,20,20,${captionMarginV},1`,
+    // 开场标题卡：风格色大字 + 粗黑描边，Alignment=8（顶部居中）
+    `Style: Hook,${fontName},${hookFontSize},${hookColor},${hookColor},&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,8,20,20,36,1`,
     // 结尾 CTA：样式同标题卡但字号小一号，竖屏可单行容纳
-    `Style: Cta,Noto Sans CJK SC,${ctaFontSize},&H0000FFFF,&H0000FFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2.5,1,8,20,20,40,1`,
+    `Style: Cta,${fontName},${ctaFontSize},${hookColor},${hookColor},&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2.5,1,8,20,20,40,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',

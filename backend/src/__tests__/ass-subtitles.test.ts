@@ -45,6 +45,17 @@ describe('buildAssSubtitles', () => {
     expect(ass).not.toContain('{特殊}')
   })
 
+  it('字体与标题卡颜色可按风格定制（衬线/白色用于电影感）', () => {
+    const ass = buildAssSubtitles([], {
+      fontName: 'Noto Serif CJK SC',
+      hookColor: '&H00FFFFFF',
+    })
+
+    expect(ass).toContain('Style: Caption,Noto Serif CJK SC,')
+    expect(ass).toContain('Style: Hook,Noto Serif CJK SC,')
+    expect(ass).toContain(',&H00FFFFFF,&H00FFFFFF,&H00000000,')
+  })
+
   it('丢弃空文本与时长非正的条目', () => {
     const ass = buildAssSubtitles([
       { startTime: 5, endTime: 5, text: '零时长' },

@@ -6,6 +6,7 @@ import { AIModel } from '../models/AIModel.model'
 import { NotFoundError, BadRequestError, QuotaExceededError } from '../middleware/errorHandler'
 import { logger } from '../utils/logger'
 import { videoProcessorService } from '../services/video-processor.service'
+import { listEditingStyles } from '../utils/editing-style'
 import { fileCleanupService } from '../services/file-cleanup.service'
 import { socketService } from '../services/socket.service'
 import { downloadService } from '../services/download.service'
@@ -537,6 +538,20 @@ export async function downloadTaskOutputs(req: Request, res: Response, next: Nex
           // 忽略错误
         }
       }, 5 * 60 * 1000)  // 5分钟后删除
+    })
+  } catch (error) {
+    next(error)
+  }
+}
+
+/**
+ * 获取内置剪辑风格列表（供创建任务时的风格选择器使用）
+ */
+export async function getEditingStyles(_req: Request, res: Response, next: NextFunction) {
+  try {
+    res.json({
+      success: true,
+      data: listEditingStyles(),
     })
   } catch (error) {
     next(error)

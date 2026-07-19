@@ -22,7 +22,7 @@ export interface ITask extends Document {
     aiVisionEnabled?: boolean        // 是否启用 AI 视觉抽帧分析（默认跟随是否选择了 AI 模型）
     temperature?: number
     highlightCount?: number
-    editingStyle?: 'viral' | 'classic'  // 剪辑风格：viral=爆款快节奏（默认），classic=舒缓经典
+    editingStyle?: 'viral' | 'beat' | 'cinematic' | 'healing' | 'retro' | 'classic'  // 剪辑风格（默认 viral 爆款）
     transitionStyle?: string
     musicEnabled: boolean
     musicId?: Types.ObjectId
@@ -201,7 +201,7 @@ const taskSchema = new Schema<ITask>(
       highlightCount: Number,
       editingStyle: {
         type: String,
-        enum: ['viral', 'classic'],
+        enum: ['viral', 'beat', 'cinematic', 'healing', 'retro', 'classic'],
         default: 'viral',
       },
       transitionStyle: String,

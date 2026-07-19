@@ -848,7 +848,9 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
           }
 
           if (ttsService && typeof ttsService.textToSpeech === 'function') {
-            const voice = task.contentType === 'game' ? 'zh-CN-YunxiNeural' : 'zh-CN-XiaoxiaoNeural'
+            // 音色优先随剪辑风格（如治愈系用温暖女声），未指定时按内容类型选择
+            const voice = style.ttsVoice
+              || (task.contentType === 'game' ? 'zh-CN-YunxiNeural' : 'zh-CN-XiaoxiaoNeural')
             const segments: Array<{ timestamp: number; audioPath: string; duration: number }> = []
 
             for (const caption of generated.captions) {
@@ -999,8 +1001,8 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
           tempFiles.push(...clipPaths)
 
           // 2. 合并片段（按配置应用转场，失败时降级为直接拼接）
-          // 转场时长随剪辑风格：viral 用 0.35s 快切对标爆款节奏
-          const transitionStyle = task.config.transitionStyle || 'fade'
+          // 用户未指定转场时用风格默认值（beat=闪白 / cinematic=溶解 / viral=随机快切）
+          const transitionStyle = task.config.transitionStyle || editingStyle.defaultTransition
           const mergedFilename = `${task._id}_${ratioSafe}_merged.mp4`
 
           if (clipPaths.length > 1 && transitionStyle !== 'none') {
@@ -1147,6 +1149,8 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
                 marginV: editingStyle.caption.marginV,
                 hookFontSize: editingStyle.hookFontSize,
                 ctaFontSize: editingStyle.ctaFontSize,
+                fontName: editingStyle.fontName,
+                hookColor: editingStyle.hookColor,
               }
             )
             workingPath = subtitledPath
@@ -1224,10 +1228,12 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
         await reportProgress(92)
 
         // 7. 落盘为最终文件名（有音轨时做响度归一化，抹平片段间音量差；
-        // 爆款风格叠加轻锐化+微饱和提升观感），生成缩略图
+        // 按风格叠加调色/黑边遮幅/锐化），生成缩略图
         const finalPath = await ffmpegService.finalizeOutput(workingPath, outputFilename, {
           normalizeAudio: outputHasAudio,
           enhanceVideo: editingStyle.popFilter,
+          colorGrade: editingStyle.colorGrade || undefined,
+          cinematicBars: editingStyle.cinematicBars,
         })
 
         await ffmpegService.generateThumbnail(finalPath, thumbnailFilename, 1)

@@ -12,6 +12,8 @@ router.use(authMiddleware)
 // 任务路由
 router.get('/', taskController.getTasks)
 router.get('/stats', taskController.getTaskStats)
+// 内置剪辑风格列表（必须在 /:id 之前）
+router.get('/editing-styles', taskController.getEditingStyles)
 
 // 下载相关路由（必须在 /:id 之前，避免被误匹配为 id='downloads'）
 router.get('/downloads/stats', taskController.getDownloadStats)

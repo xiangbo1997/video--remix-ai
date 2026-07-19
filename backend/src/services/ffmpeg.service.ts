@@ -355,7 +355,14 @@ export class FFmpegService {
   async finalizeOutput(
     inputPath: string,
     outputFilename: string,
-    options: { normalizeAudio?: boolean; enhanceVideo?: boolean } = {}
+    options: {
+      normalizeAudio?: boolean
+      enhanceVideo?: boolean
+      /** 风格调色滤镜链（ffmpeg -vf 片段），在锐化之前应用 */
+      colorGrade?: string
+      /** 电影感黑边遮幅：上下各遮 11% 画面高 */
+      cinematicBars?: boolean
+    } = {}
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
 
@@ -363,9 +370,23 @@ export class FFmpegService {
       ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k']
       : ['-c:a', 'copy']
 
-    // 轻锐化 + 微饱和：短视频平台的"高质感"观感基线，参数克制避免噪点放大
-    const videoFilterOptions = options.enhanceVideo
-      ? ['-vf', 'unsharp=5:5:0.5:5:5:0.0,eq=saturation=1.06:contrast=1.02']
+    // 发行滤镜链：风格调色 → 黑边遮幅 → 轻锐化微饱和（各自可选，按序组合）
+    const videoFilters: string[] = []
+    if (options.colorGrade) {
+      videoFilters.push(options.colorGrade)
+    }
+    if (options.cinematicBars) {
+      videoFilters.push(
+        "drawbox=x=0:y=0:w=iw:h='ih*0.11':color=black:t=fill",
+        "drawbox=x=0:y='ih*0.89':w=iw:h='ih*0.11':color=black:t=fill"
+      )
+    }
+    if (options.enhanceVideo) {
+      // 轻锐化 + 微饱和：短视频平台的"高质感"观感基线，参数克制避免噪点放大
+      videoFilters.push('unsharp=5:5:0.5:5:5:0.0,eq=saturation=1.06:contrast=1.02')
+    }
+    const videoFilterOptions = videoFilters.length > 0
+      ? ['-vf', videoFilters.join(',')]
       : []
 
     return new Promise((resolve, reject) => {
@@ -1089,6 +1110,8 @@ export class FFmpegService {
       marginV?: number
       hookFontSize?: number
       ctaFontSize?: number
+      fontName?: string
+      hookColor?: string
     } = {}
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
@@ -1102,6 +1125,8 @@ export class FFmpegService {
       captionMarginV: style.marginV,
       hookFontSize: style.hookFontSize,
       ctaFontSize: style.ctaFontSize,
+      fontName: style.fontName,
+      hookColor: style.hookColor,
     })
     await fs.promises.writeFile(assPath, assContent, 'utf-8')
 
