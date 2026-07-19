@@ -34,6 +34,16 @@ export interface EditingStyleProfile {
   captionMaxChars: number
   /** 解说词风格指令（拼入生成提示词） */
   captionToneInstruction: string
+  /** 开场标题卡：前 3 秒顶部大字展示标题（黄金 3 秒视觉钩子） */
+  hookOverlay: boolean
+  /** 结尾互动引导文案（点赞/关注引导是平台算法的互动加权项）；空串表示不加 */
+  ctaText: string
+  /** 发行编码时叠加轻锐化+微饱和（短视频平台高质感观感基线） */
+  popFilter: boolean
+  /** 开场标题卡字号（libass PlayResY=288 相对坐标，超宽自动折行） */
+  hookFontSize: number
+  /** 结尾 CTA 字号（小一号保证竖屏单行容纳） */
+  ctaFontSize: number
 }
 
 const VIRAL_PROFILE: EditingStyleProfile = {
@@ -54,6 +64,11 @@ const VIRAL_PROFILE: EditingStyleProfile = {
     '每句不超过12个字，口语化短句，用悬念/反差/数字冲击制造钩子感；' +
     '第一条解说词是全片开场钩子，必须让人想看下去；' +
     '禁止出现"大家好""然后""就是""接下来"等废话开场词',
+  hookOverlay: true,
+  ctaText: '点赞收藏，下次不迷路',
+  popFilter: true,
+  hookFontSize: 30,
+  ctaFontSize: 18,
 }
 
 const CLASSIC_PROFILE: EditingStyleProfile = {
@@ -71,6 +86,11 @@ const CLASSIC_PROFILE: EditingStyleProfile = {
   },
   captionMaxChars: 20,
   captionToneInstruction: '风格要活泼有趣',
+  hookOverlay: false,
+  ctaText: '',
+  popFilter: false,
+  hookFontSize: 26,
+  ctaFontSize: 16,
 }
 
 const PROFILES: Record<EditingStyleKey, EditingStyleProfile> = {

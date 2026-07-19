@@ -7,6 +7,7 @@ import fs from 'fs'
 import { promisify } from 'util'
 import { logger } from '../utils/logger'
 import { parseMetadataPrintOutput } from '../utils/ffmpeg-metadata-parser'
+import { buildAssSubtitles } from '../utils/ass-subtitles'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -354,7 +355,7 @@ export class FFmpegService {
   async finalizeOutput(
     inputPath: string,
     outputFilename: string,
-    options: { normalizeAudio?: boolean } = {}
+    options: { normalizeAudio?: boolean; enhanceVideo?: boolean } = {}
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
 
@@ -362,10 +363,16 @@ export class FFmpegService {
       ? ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k']
       : ['-c:a', 'copy']
 
+    // 轻锐化 + 微饱和：短视频平台的"高质感"观感基线，参数克制避免噪点放大
+    const videoFilterOptions = options.enhanceVideo
+      ? ['-vf', 'unsharp=5:5:0.5:5:5:0.0,eq=saturation=1.06:contrast=1.02']
+      : []
+
     return new Promise((resolve, reject) => {
       ffmpeg(inputPath)
         .outputOptions([
           ...RELEASE_VIDEO_OPTIONS,
+          ...videoFilterOptions,
           ...audioOptions,
           '-movflags', '+faststart',
         ])
@@ -1065,72 +1072,43 @@ export class FFmpegService {
   }
 
   /**
-   * 添加字幕到视频
+   * 添加字幕到视频（ASS 多样式：底部解说 Caption + 顶部大字 Hook）
+   * Hook 样式用于开场标题卡与结尾 CTA，对标爆款视频排版
    * @param videoPath 视频路径
-   * @param subtitles 字幕数组
+   * @param subtitles 字幕数组，style 缺省为 caption
    * @param outputFilename 输出文件名
-   * @param style 字幕样式
+   * @param style 字幕样式参数
    */
   async addSubtitlesToVideo(
     videoPath: string,
-    subtitles: Array<{ startTime: number; endTime: number; text: string }>,
+    subtitles: Array<{ startTime: number; endTime: number; text: string; style?: 'caption' | 'hook' | 'cta' }>,
     outputFilename: string,
     style: {
       fontSize?: number
-      fontColor?: string
-      backgroundColor?: string
-      position?: 'top' | 'center' | 'bottom'
       outline?: number
       marginV?: number
+      hookFontSize?: number
+      ctaFontSize?: number
     } = {}
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
-    const srtPath = path.join(this.outputDir, 'temp', `${Date.now()}.srt`)
+    const assPath = path.join(this.outputDir, 'temp', `${Date.now()}.ass`)
 
-    await mkdir(path.dirname(srtPath), { recursive: true })
+    await mkdir(path.dirname(assPath), { recursive: true })
 
-    // 生成 SRT 格式字幕文件
-    const srtContent = subtitles.map((sub, index) => {
-      const formatTime = (seconds: number) => {
-        const h = Math.floor(seconds / 3600)
-        const m = Math.floor((seconds % 3600) / 60)
-        const s = Math.floor(seconds % 60)
-        const ms = Math.floor((seconds % 1) * 1000)
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`
-      }
-      return `${index + 1}\n${formatTime(sub.startTime)} --> ${formatTime(sub.endTime)}\n${sub.text}\n`
-    }).join('\n')
-
-    await fs.promises.writeFile(srtPath, srtContent, 'utf-8')
-
-    const {
-      fontSize = 18,
-      fontColor = 'white',
-      position = 'bottom',
-      outline = 1.5,
-      marginV,
-    } = style
-
-    // ASS 样式基于 libass 默认 PlayResY=288 的相对坐标系：
-    // FontSize=18 约为画面高度 6%（爆款风格用 22 ≈ 7.6%），
-    // 配合加粗 + 黑描边 + 软阴影，保证任意背景上可读
-    const forceStyle = [
-      'FontName=Noto Sans CJK SC',
-      `FontSize=${fontSize}`,
-      'Bold=1',
-      `PrimaryColour=&H00${this.colorToASS(fontColor)}`,
-      'OutlineColour=&H00000000',
-      'BackColour=&H80000000',
-      'BorderStyle=1',
-      `Outline=${outline}`,
-      'Shadow=0.8',
-      `MarginV=${marginV ?? (position === 'bottom' ? 45 : 20)}`,
-    ].join(',')
+    const assContent = buildAssSubtitles(subtitles, {
+      captionFontSize: style.fontSize,
+      captionOutline: style.outline,
+      captionMarginV: style.marginV,
+      hookFontSize: style.hookFontSize,
+      ctaFontSize: style.ctaFontSize,
+    })
+    await fs.promises.writeFile(assPath, assContent, 'utf-8')
 
     return new Promise((resolve, reject) => {
       ffmpeg(videoPath)
         .outputOptions([
-          '-vf', `subtitles=${srtPath}:force_style='${forceStyle}'`,
+          '-vf', `subtitles=${assPath}`,
           ...MEZZANINE_OPTIONS,
         ])
         .videoCodec('libx264')
@@ -1139,12 +1117,12 @@ export class FFmpegService {
           logger.info(`Adding subtitles: ${cmd}`)
         })
         .on('end', async () => {
-          await unlink(srtPath).catch(() => {})
+          await unlink(assPath).catch(() => {})
           logger.info(`Subtitles added: ${outputPath}`)
           resolve(outputPath)
         })
         .on('error', async (err) => {
-          await unlink(srtPath).catch(() => {})
+          await unlink(assPath).catch(() => {})
           logger.error('Subtitle error:', err)
           reject(err)
         })
@@ -1152,20 +1130,6 @@ export class FFmpegService {
     })
   }
 
-  /**
-   * 颜色转换为 ASS 格式
-   */
-  private colorToASS(color: string): string {
-    const colors: Record<string, string> = {
-      white: 'FFFFFF',
-      black: '000000',
-      red: '0000FF',
-      green: '00FF00',
-      blue: 'FF0000',
-      yellow: '00FFFF',
-    }
-    return colors[color.toLowerCase()] || 'FFFFFF'
-  }
 }
 
 export const ffmpegService = new FFmpegService()

@@ -718,6 +718,7 @@ class VideoProcessorService {
       other: '视频',
     }
     const contentLabel = contentTypeLabels[task.contentType] || '视频'
+    const style = resolveEditingStyle(task.config.editingStyle)
 
     let generated: {
       title?: string
@@ -754,7 +755,13 @@ class VideoProcessorService {
           const summaryContext = analysis?.summary || '精彩视频内容'
           const highlightReasons = clips.slice(0, 5).map((c: any) => c.reason).join('、') || '精彩片段'
 
-          const titlePrompt = `请为以下${contentLabel}内容生成一个吸引人的标题（不超过30字）：
+          // 爆款风格：短标题 + 悬念/数字/反差结构（标题会同时用作开场标题卡大字）
+          const titlePrompt = style.key === 'viral'
+            ? `请为以下${contentLabel}内容生成一个爆款短视频标题（不超过16个字），用悬念、反差或数字冲击制造点击欲，禁止用书名号和感叹号堆砌：
+内容摘要：${summaryContext}
+精彩亮点：${highlightReasons}
+只返回标题文本，不要其他内容。`
+            : `请为以下${contentLabel}内容生成一个吸引人的标题（不超过30字）：
 内容摘要：${summaryContext}
 精彩亮点：${highlightReasons}
 只返回标题文本，不要其他内容。`
@@ -785,8 +792,7 @@ class VideoProcessorService {
       // 2. 生成字幕/解说词（风格约束随剪辑风格：爆款风格用短句钩子文案）
       if (clips.length > 0) {
         try {
-          const captionStyle = resolveEditingStyle(task.config.editingStyle)
-          const captionPrompt = `请为以下视频片段逐条生成解说词，每个片段一句话。要求：${captionStyle.captionToneInstruction}。
+          const captionPrompt = `请为以下视频片段逐条生成解说词，每个片段一句话。要求：${style.captionToneInstruction}。
 ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒）：${c.reason}`).join('\n')}
 
 请按以下JSON格式返回，timestamp 必须使用对应片段的开始秒数：
@@ -1081,9 +1087,10 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
         const voiceoverSegments = generated?.voiceover?.segments || []
 
         // 4. 字幕烧录：把原视频时间轴的解说词重映射到成片时间轴；
-        // 有对应配音的字幕，显示时长跟随配音时长（略留 0.3s 收尾），避免"音未落字已消"
+        // 有对应配音的字幕，显示时长跟随配音时长（略留 0.3s 收尾），避免"音未落字已消"；
+        // 爆款风格额外叠加开场标题卡（前 3 秒顶部大字）与结尾互动引导（CTA）
         const captions = generated?.captions || []
-        if (task.config.subtitleEnabled && captions.length > 0) {
+        if (task.config.subtitleEnabled) {
           const voiceDurationByTimestamp = new Map(
             voiceoverSegments.map(s => [s.timestamp, s.duration])
           )
@@ -1097,16 +1104,49 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
             displayDurations,
           })
 
-          if (outputCaptions.length > 0) {
-            logger.info(`Burning ${outputCaptions.length} captions into ${ratio} output`)
+          const subtitleEntries: Array<{
+            startTime: number
+            endTime: number
+            text: string
+            style?: 'caption' | 'hook' | 'cta'
+          }> = [...outputCaptions]
+
+          if (editingStyle.hookOverlay || editingStyle.ctaText) {
+            const outputDuration = await ffmpegService.getMediaDuration(workingPath)
+
+            // 开场标题卡：黄金 3 秒的视觉钩子
+            if (editingStyle.hookOverlay && generated?.title) {
+              subtitleEntries.push({
+                startTime: 0.2,
+                endTime: Math.min(3.2, Math.max(1.2, outputDuration - 0.5)),
+                text: generated.title.slice(0, 18),
+                style: 'hook',
+              })
+            }
+
+            // 结尾 CTA：互动引导是平台算法的点赞/关注加权项，太短的成片不加
+            if (editingStyle.ctaText && outputDuration > 8) {
+              subtitleEntries.push({
+                startTime: Math.max(0, outputDuration - 2.6),
+                endTime: outputDuration - 0.2,
+                text: editingStyle.ctaText,
+                style: 'cta',
+              })
+            }
+          }
+
+          if (subtitleEntries.length > 0) {
+            logger.info(`Burning ${subtitleEntries.length} subtitle entries into ${ratio} output`)
             const subtitledPath = await ffmpegService.addSubtitlesToVideo(
               workingPath,
-              outputCaptions,
+              subtitleEntries,
               `${task._id}_${ratioSafe}_sub.mp4`,
               {
                 fontSize: editingStyle.caption.fontSize,
                 outline: editingStyle.caption.outline,
                 marginV: editingStyle.caption.marginV,
+                hookFontSize: editingStyle.hookFontSize,
+                ctaFontSize: editingStyle.ctaFontSize,
               }
             )
             workingPath = subtitledPath
@@ -1183,9 +1223,11 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
 
         await reportProgress(92)
 
-        // 7. 落盘为最终文件名（有音轨时做响度归一化，抹平片段间音量差），生成缩略图
+        // 7. 落盘为最终文件名（有音轨时做响度归一化，抹平片段间音量差；
+        // 爆款风格叠加轻锐化+微饱和提升观感），生成缩略图
         const finalPath = await ffmpegService.finalizeOutput(workingPath, outputFilename, {
           normalizeAudio: outputHasAudio,
+          enhanceVideo: editingStyle.popFilter,
         })
 
         await ffmpegService.generateThumbnail(finalPath, thumbnailFilename, 1)
