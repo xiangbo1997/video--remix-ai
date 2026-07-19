@@ -13,6 +13,7 @@ import { speechToTextService } from './speech-to-text.service'
 import { transcriptAnalyzerService } from './transcript-analyzer.service'
 import { costCalculatorService } from './cost-calculator.service'
 import { buildOutputCaptions, remapSourceTimeToOutput, SourceClip } from '../utils/highlight-timeline'
+import { resolveEditingStyle, applyHookFirstOrdering } from '../utils/editing-style'
 
 interface ProcessingStage {
   name: string
@@ -315,6 +316,8 @@ class VideoProcessorService {
     await this.updateProgress(task, 'analyzing', 20, 100)
 
     // 基于真实信号的完整分析（画面运动 + 音频能量 + 可选 AI 视觉抽帧）
+    // 片段节奏参数随剪辑风格：viral 用 2-6 秒短片段对标爆款快节奏
+    const style = resolveEditingStyle(task.config.editingStyle)
     const analysis = await clipAnalyzerService.analyzeVideoFull(video.filePath, {
       sceneChange: true,
       audioPeak: true,
@@ -322,6 +325,9 @@ class VideoProcessorService {
       aiService: task.config.aiService,
       aiConfig,
       contentType: task.contentType,
+      maxSegments: style.maxSegments,
+      minSegmentDuration: style.clipMinDuration,
+      maxSegmentDuration: style.clipMaxDuration,
     })
 
     await this.updateProgress(task, 'analyzing', 90, 100)
@@ -571,6 +577,7 @@ class VideoProcessorService {
 
     // 优先使用用户选择的片段
     let bestClips: any[] = []
+    const style = resolveEditingStyle(task.config.editingStyle)
     const userSelectedClips = task.config.selectedClips || []
 
     // 调试日志：检查用户选择的片段
@@ -610,7 +617,7 @@ class VideoProcessorService {
         }))
 
         // 选择最佳片段
-        bestClips = clipAnalyzerService.selectBestClips(segments, targetDuration, 10)
+        bestClips = clipAnalyzerService.selectBestClips(segments, targetDuration, style.maxClips)
         logger.info(`Selected ${bestClips.length} clips from AI highlights`)
       }
 
@@ -621,11 +628,20 @@ class VideoProcessorService {
           sceneChange: true,
           audioPeak: true,
           contentType: task.contentType,
+          maxSegments: style.maxSegments,
+          minSegmentDuration: style.clipMinDuration,
+          maxSegmentDuration: style.clipMaxDuration,
         })
 
         const targetDuration = task.config.maxDuration || 60
-        bestClips = clipAnalyzerService.selectBestClips(segments, targetDuration, 10)
+        bestClips = clipAnalyzerService.selectBestClips(segments, targetDuration, style.maxClips)
         logger.info(`Selected ${bestClips.length} clips from FFmpeg analysis`)
+      }
+
+      // 爆款风格：最高分片段置顶做前 3 秒开场钩子，其余保持时间顺序
+      if (style.hookFirst && bestClips.length > 1) {
+        bestClips = applyHookFirstOrdering(bestClips)
+        logger.info(`Hook-first ordering applied: opening with "${bestClips[0].reason}"`)
       }
 
       // 如果仍然没有片段，使用默认策略：提取视频开头、中间、结尾的片段
@@ -766,13 +782,14 @@ class VideoProcessorService {
         }
       }
 
-      // 2. 生成字幕/解说词
+      // 2. 生成字幕/解说词（风格约束随剪辑风格：爆款风格用短句钩子文案）
       if (clips.length > 0) {
         try {
-          const captionPrompt = `请为以下视频片段生成简短的解说词，每个片段一句话（10-20字），风格要活泼有趣：
+          const captionStyle = resolveEditingStyle(task.config.editingStyle)
+          const captionPrompt = `请为以下视频片段逐条生成解说词，每个片段一句话。要求：${captionStyle.captionToneInstruction}。
 ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒）：${c.reason}`).join('\n')}
 
-请按以下JSON格式返回：
+请按以下JSON格式返回，timestamp 必须使用对应片段的开始秒数：
 [{"timestamp": 时间戳, "text": "解说词"}]
 只返回JSON数组，不要其他内容。`
 
@@ -918,6 +935,9 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
     const clips = refreshedTask?.results?.clips || task.results?.clips || []
     const generated = refreshedTask?.results?.generated || task.results?.generated
 
+    // 剪辑风格（转场时长/字幕样式随风格变化）
+    const editingStyle = resolveEditingStyle(task.config.editingStyle)
+
     // 获取防侵权配置（同一任务的所有比例使用同一组变换参数）
     const antiCopyrightConfig = this.getAntiCopyrightConfig(task)
     if (antiCopyrightConfig.enabled) {
@@ -973,6 +993,7 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
           tempFiles.push(...clipPaths)
 
           // 2. 合并片段（按配置应用转场，失败时降级为直接拼接）
+          // 转场时长随剪辑风格：viral 用 0.35s 快切对标爆款节奏
           const transitionStyle = task.config.transitionStyle || 'fade'
           const mergedFilename = `${task._id}_${ratioSafe}_merged.mp4`
 
@@ -983,6 +1004,7 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
                 mergedFilename,
                 {
                   transition: transitionStyle,
+                  transitionDuration: editingStyle.transitionDuration,
                   maxDuration: task.config.maxDuration,
                   hasAudio: hasSourceAudio,
                 }
@@ -1080,7 +1102,12 @@ ${clips.map((c: any, i: number) => `片段${i + 1}（${c.start}秒-${c.end}秒�
             const subtitledPath = await ffmpegService.addSubtitlesToVideo(
               workingPath,
               outputCaptions,
-              `${task._id}_${ratioSafe}_sub.mp4`
+              `${task._id}_${ratioSafe}_sub.mp4`,
+              {
+                fontSize: editingStyle.caption.fontSize,
+                outline: editingStyle.caption.outline,
+                marginV: editingStyle.caption.marginV,
+              }
             )
             workingPath = subtitledPath
             tempFiles.push(subtitledPath)

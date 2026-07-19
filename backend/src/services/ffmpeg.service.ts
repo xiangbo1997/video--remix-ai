@@ -428,13 +428,15 @@ export class FFmpegService {
     slide: 'slideleft',
     circle: 'circleopen',
     zoom: 'zoomin',
+    flash: 'fadewhite',
   }
 
   /**
    * random 转场模式的候选池：每个衔接点随机挑选，成片更有变化感
+   * 以快切类为主（fade/fadeblack/fadewhite 短时长下接近爆款视频的硬切+闪白节奏）
    */
   private static readonly TRANSITION_POOL: string[] = [
-    'fade', 'dissolve', 'wipeleft', 'slideleft', 'circleopen', 'smoothleft', 'radial', 'fadeblack',
+    'fade', 'fadeblack', 'fadewhite', 'slideleft', 'circleopen', 'smoothleft',
   ]
 
   /**
@@ -1078,6 +1080,8 @@ export class FFmpegService {
       fontColor?: string
       backgroundColor?: string
       position?: 'top' | 'center' | 'bottom'
+      outline?: number
+      marginV?: number
     } = {}
   ): Promise<string> {
     const outputPath = path.join(this.outputDir, 'videos', outputFilename)
@@ -1099,10 +1103,17 @@ export class FFmpegService {
 
     await fs.promises.writeFile(srtPath, srtContent, 'utf-8')
 
-    const { fontSize = 18, fontColor = 'white', position = 'bottom' } = style
+    const {
+      fontSize = 18,
+      fontColor = 'white',
+      position = 'bottom',
+      outline = 1.5,
+      marginV,
+    } = style
 
     // ASS 样式基于 libass 默认 PlayResY=288 的相对坐标系：
-    // FontSize=18 约为画面高度 6%，配合加粗 + 黑描边 + 软阴影，保证任意背景上可读
+    // FontSize=18 约为画面高度 6%（爆款风格用 22 ≈ 7.6%），
+    // 配合加粗 + 黑描边 + 软阴影，保证任意背景上可读
     const forceStyle = [
       'FontName=Noto Sans CJK SC',
       `FontSize=${fontSize}`,
@@ -1111,9 +1122,9 @@ export class FFmpegService {
       'OutlineColour=&H00000000',
       'BackColour=&H80000000',
       'BorderStyle=1',
-      'Outline=1.5',
+      `Outline=${outline}`,
       'Shadow=0.8',
-      `MarginV=${position === 'bottom' ? 45 : 20}`,
+      `MarginV=${marginV ?? (position === 'bottom' ? 45 : 20)}`,
     ].join(',')
 
     return new Promise((resolve, reject) => {

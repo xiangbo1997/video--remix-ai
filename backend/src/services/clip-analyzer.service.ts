@@ -45,6 +45,8 @@ export interface AnalysisOptions {
   frameInterval?: number          // 帧提取间隔（秒）
   maxFrames?: number              // 最大分析帧数
   maxSegments?: number            // 最多提取的片段数
+  minSegmentDuration?: number     // 单片段最短时长（秒），随剪辑风格调整节奏
+  maxSegmentDuration?: number     // 单片段最长时长（秒），爆款风格用短片段快节奏
   customRules?: Array<{           // 自定义规则
     startTime: number
     endTime: number
@@ -103,6 +105,8 @@ export class ClipAnalyzerService {
       frameInterval = 5,
       maxFrames = 20,
       maxSegments = 12,
+      minSegmentDuration,
+      maxSegmentDuration,
       customRules = []
     } = options
 
@@ -171,6 +175,8 @@ export class ClipAnalyzerService {
 
     const windows = extractHighlightSegments(scoreCurve, {
       maxSegments,
+      minDuration: minSegmentDuration,
+      maxDuration: maxSegmentDuration,
       snapPoints: sceneChanges.map(c => c.timestamp),
     })
 
