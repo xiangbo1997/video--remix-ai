@@ -43,6 +43,9 @@ yarn-error.log*
 coverage/
 .nyc_output/
 .pytest_cache/
+playwright-report/
+test-results/
+.codegraph/
 
 # Temporary files
 tmp/

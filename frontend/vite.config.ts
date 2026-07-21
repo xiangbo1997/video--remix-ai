@@ -9,6 +9,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // 旧 /sw.js 与 /registerSW.js 被 Cloudflare 按 immutable 头长期缓存，
+      // 换 SW 文件名 + 注册脚本内联进 index.html 以绕过边缘缓存（index.html 不被缓存）
+      filename: 'sw-v2.js',
+      injectRegister: 'inline',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
         name: 'Video Remix AI',

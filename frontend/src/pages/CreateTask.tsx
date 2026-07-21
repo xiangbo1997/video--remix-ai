@@ -586,7 +586,7 @@ export default function CreateTask() {
                     }`}
                   >
                     <span
-                      className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                      className={`absolute left-0 top-1 w-5 h-5 bg-white rounded-full transition-transform ${
                         formData.aiVisionEnabled ? 'translate-x-8' : 'translate-x-1'
                       }`}
                     />
@@ -608,7 +608,7 @@ export default function CreateTask() {
                       }`}
                     >
                       <span
-                        className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                        className={`absolute left-0 top-1 w-5 h-5 bg-white rounded-full transition-transform ${
                           formData.musicEnabled ? 'translate-x-8' : 'translate-x-1'
                         }`}
                       />
@@ -675,7 +675,7 @@ export default function CreateTask() {
                     }`}
                   >
                     <span
-                      className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                      className={`absolute left-0 top-1 w-5 h-5 bg-white rounded-full transition-transform ${
                         formData.speechAnalysisEnabled ? 'translate-x-8' : 'translate-x-1'
                       }`}
                     />
@@ -799,7 +799,7 @@ export default function CreateTask() {
                     }`}
                   >
                     <span
-                      className={`absolute top-1 w-5 h-5 bg-white rounded-full transition-transform ${
+                      className={`absolute left-0 top-1 w-5 h-5 bg-white rounded-full transition-transform ${
                         formData.antiCopyrightEnabled ? 'translate-x-8' : 'translate-x-1'
                       }`}
                     />
