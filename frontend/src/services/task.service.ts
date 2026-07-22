@@ -99,6 +99,7 @@ export interface CreateTaskData {
     aiModel?: string        // AI 模型名称（兼容旧字段）
     temperature?: number
     highlightCount?: number
+    editingStyle?: string   // 剪辑风格：viral/beat/cinematic/healing/retro/classic
     transitionStyle?: string
     musicEnabled?: boolean
     musicId?: string
@@ -108,7 +109,21 @@ export interface CreateTaskData {
   }
 }
 
+// 内置剪辑风格摘要（来自 GET /tasks/editing-styles）
+export interface EditingStyle {
+  key: string
+  displayName: string
+  description: string
+  isDefault: boolean
+}
+
 export const taskService = {
+  // 获取内置剪辑风格列表
+  async getEditingStyles(): Promise<EditingStyle[]> {
+    const response = await api.get('/tasks/editing-styles')
+    return response.data
+  },
+
   // 获取任务列表
   async getTasks(params?: {
     page?: number

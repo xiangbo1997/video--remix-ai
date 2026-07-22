@@ -1,12 +1,23 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { videoService, Video, ClipSegment } from '@/services/video.service'
-import { taskService } from '@/services/task.service'
+import { taskService, EditingStyle } from '@/services/task.service'
 import { templateService, Template } from '@/services/template.service'
 import { musicService, Music } from '@/services/music.service'
 import AIModelSelector from '@/components/AIModelSelector'
 import CostEstimator from '@/components/CostEstimator'
 import ClipPreview from '@/components/ClipPreview'
+
+// 剪辑风格兜底列表：与后端 utils/editing-style.ts 保持一致，
+// 仅在 GET /tasks/editing-styles 接口异常时使用，保证选择器始终可渲染
+const FALLBACK_EDITING_STYLES: EditingStyle[] = [
+  { key: 'viral', displayName: '爆款快节奏', description: '前3秒钩子开场 + 快切转场 + 大字幕 + 互动引导，对标抖音高完播率剪辑公式', isDefault: true },
+  { key: 'beat', displayName: '高燃卡点', description: '1.5-4秒极速快切 + 闪白转场 + 高饱和高对比，适合游戏/运动/舞蹈等高能内容', isDefault: false },
+  { key: 'cinematic', displayName: '电影感', description: '黑边遮幅 + 青橙色调 + 慢溶解转场 + 衬线字幕，适合旅拍/情绪片/故事化内容', isDefault: false },
+  { key: 'healing', displayName: '治愈系', description: '暖调低饱和 + 缓慢淡入淡出 + 温柔文案，适合生活记录/风景/美食等舒缓内容', isDefault: false },
+  { key: 'retro', displayName: '复古胶片', description: '泛黄褪色 + 胶片颗粒 + 怀旧文案，适合回忆杀/时尚/故事感内容', isDefault: false },
+  { key: 'classic', displayName: '经典舒缓', description: '3-15秒长片段 + 时间顺序 + 慢转场，不加钩子和互动引导的朴素剪辑', isDefault: false },
+]
 
 export default function CreateTask() {
   const navigate = useNavigate()
@@ -31,7 +42,8 @@ export default function CreateTask() {
     antiCopyrightEnabled: true,
     antiCopyrightStrength: 'medium' as 'low' | 'medium' | 'high',
     // 剪辑效果配置
-    transitionStyle: 'fade',
+    editingStyle: 'viral',       // 剪辑风格（默认爆款快节奏）
+    transitionStyle: '',         // 空=跟随所选风格的默认转场；用户可显式覆盖
     aiVisionEnabled: true,
     musicEnabled: false,
     musicId: '',
@@ -51,6 +63,9 @@ export default function CreateTask() {
   // 背景音乐列表（首次启用背景音乐时加载）
   const [musicList, setMusicList] = useState<Music[]>([])
   const [musicLoaded, setMusicLoaded] = useState(false)
+
+  // 内置剪辑风格列表（进入页面时加载，接口失败则回退到内置兜底列表）
+  const [editingStyles, setEditingStyles] = useState<EditingStyle[]>([])
 
   const handleToggleMusic = async () => {
     const enabled = !formData.musicEnabled
@@ -84,6 +99,22 @@ export default function CreateTask() {
     // 加载推荐模板
     loadFeaturedTemplates()
   }, [searchParams])
+
+  // 加载内置剪辑风格列表（接口异常时回退到本地兜底列表，保证选择器可用）
+  useEffect(() => {
+    let cancelled = false
+    taskService
+      .getEditingStyles()
+      .then((styles) => {
+        if (!cancelled && styles.length > 0) setEditingStyles(styles)
+      })
+      .catch(() => {
+        if (!cancelled) setEditingStyles(FALLBACK_EDITING_STYLES)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const loadFeaturedTemplates = async () => {
     setLoadingTemplates(true)
@@ -247,7 +278,9 @@ export default function CreateTask() {
           aiVisionEnabled: formData.aiVisionEnabled,
           subtitleEnabled: true,
           // 剪辑效果配置
-          transitionStyle: formData.transitionStyle,
+          editingStyle: formData.editingStyle,
+          // 空字符串表示跟随所选风格的默认转场，不覆盖
+          transitionStyle: formData.transitionStyle || undefined,
           musicEnabled: formData.musicEnabled && Boolean(formData.musicId),
           musicId: formData.musicEnabled && formData.musicId ? formData.musicId : undefined,
           // 语音分析配置
@@ -540,22 +573,61 @@ export default function CreateTask() {
             <div className="mb-6">
               <label className="block text-text-primary font-medium mb-3">剪辑效果</label>
               <div className="bg-bg-primary rounded-lg p-4 border border-border-primary space-y-4">
-                {/* 转场样式 */}
+                {/* 剪辑风格：父级决策，自带节奏/转场/调色/字幕/文案的整套预设 */}
+                <div>
+                  <div className="text-text-primary font-medium mb-1">剪辑风格</div>
+                  <div className="text-text-secondary text-sm mb-3">
+                    选一套整体风格，自动配置节奏、转场、调色、字幕与文案口吻
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {editingStyles.map((s) => (
+                      <button
+                        key={s.key}
+                        type="button"
+                        title={s.description}
+                        onClick={() => setFormData({ ...formData, editingStyle: s.key })}
+                        className={`text-left px-3 py-2.5 rounded-lg border transition-all ${
+                          formData.editingStyle === s.key
+                            ? 'border-brand-primary bg-brand-primary/10'
+                            : 'border-border-primary hover:border-brand-primary/50'
+                        }`}
+                      >
+                        <div
+                          className={`text-sm font-medium ${
+                            formData.editingStyle === s.key ? 'text-brand-primary' : 'text-text-primary'
+                          }`}
+                        >
+                          {s.displayName}
+                          {s.isDefault && (
+                            <span className="ml-1 text-[10px] text-brand-primary/70">推荐</span>
+                          )}
+                        </div>
+                        <div className="text-text-secondary text-xs mt-0.5 line-clamp-2">
+                          {s.description}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 转场样式：默认跟随所选风格，可显式覆盖 */}
                 <div>
                   <div className="text-text-primary font-medium mb-2">转场样式</div>
                   <div className="grid grid-cols-4 gap-2">
                     {[
+                      { value: '', label: '跟随风格' },
                       { value: 'fade', label: '淡入淡出' },
                       { value: 'dissolve', label: '溶解' },
                       { value: 'wipe', label: '划像' },
                       { value: 'slide', label: '滑动' },
                       { value: 'circle', label: '圆形展开' },
                       { value: 'zoom', label: '缩放' },
+                      { value: 'flash', label: '闪白' },
                       { value: 'random', label: '随机混搭' },
                       { value: 'none', label: '无转场' },
                     ].map((t) => (
                       <button
-                        key={t.value}
+                        key={t.value || 'auto'}
                         type="button"
                         onClick={() => setFormData({ ...formData, transitionStyle: t.value })}
                         className={`px-3 py-2 text-sm rounded-lg border transition-all ${
